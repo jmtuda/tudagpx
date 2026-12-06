@@ -24,6 +24,9 @@ export function EditorTools({
   onSaveSelection,
   onSaveSegment,
   onSaveRoute,
+  onOverwrite,
+  canOverwrite,
+  overwriteReason,
   onExport,
   mergeSelection = [],
   onMerge,
@@ -198,6 +201,14 @@ export function EditorTools({
             disabled={!canSave}
           >
             <ToolIcon name="route" />
+          </button>
+          <button
+            aria-label="Sobreescribir ruta"
+            title={canOverwrite ? "Sobreescribir el recorrido guardado (requiere confirmación)" : overwriteReason || "Guarda primero como nueva ruta"}
+            onClick={onOverwrite}
+            disabled={!canSave || !canOverwrite}
+          >
+            <ToolIcon name="overwrite" />
           </button>
           <button
             aria-label={

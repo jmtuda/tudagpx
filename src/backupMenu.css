@@ -1,0 +1,7 @@
+.header-backups { position: relative; flex-shrink: 0; }
+.backup-menu-toggle { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 5px; }
+.header-backup-options { position: absolute; z-index: 1500; right: 0; top: calc(100% + 8px); width: 235px; max-width: calc(100vw - 24px); padding: 8px; border: 1px solid #c4d5d1; border-radius: 8px; background: white; box-shadow: 0 5px 18px #163d3826; display: grid; gap: 7px; }
+.header-backup-options button { width: 100%; font-size: 12px; text-align: left; }
+@media (max-width: 650px) {
+  .header-backup-options { position: fixed; top: 56px; right: 12px; }
+}

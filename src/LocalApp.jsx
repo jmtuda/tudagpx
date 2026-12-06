@@ -37,6 +37,8 @@ import { readLibraryOrders } from "./utils/libraryOrder";
 import { libraryAnnotations } from "./utils/libraryAnnotations";
 import { copyWaypoints, collectWaypoints, getGroupWaypoints, upsertGroupWaypoint, removeGroupWaypoint } from "./utils/waypoints.js";
 import { WaypointDialog } from "./components/WaypointDialog";
+import { BackupMenu } from "./components/BackupMenu";
+import { replacementContext, linkReplacementTarget, replaceLibraryRoute } from "./utils/routeReplacement.js";
 import { viewerLibrary } from "./utils/viewerLibrary";
 import { SegmentNameDialog } from "./components/SegmentNameDialog";
 import { emptyRouteFilters } from "./utils/routeFilters";
@@ -94,6 +96,9 @@ export default function LocalApp({ onLogout }) {
   const [data, setData] = useState(null),
     [fatal, setFatal] = useState(""),
     [saved, setSaved] = useState("Cargando…");
+  const latestData = useRef(data);
+  latestData.current = data;
+  const [replacing, setReplacing] = useState(false);
   const detailSource = data && [...data.routes, ...data.segments].find((item) => item.id === detailId);
   const detailAnnotations = useMemo(() => libraryAnnotations(detailSource), [detailSource]);
   const [tab, setTab] = useState("routes");
@@ -208,22 +213,7 @@ export default function LocalApp({ onLogout }) {
     setSaved("Guardando…");
     setData((d) => fn(d));
   }
-  function renameItem(collection, item) {
-    const value = window.prompt("Nuevo nombre", item.name);
-    if (value === null) return;
-    const name = value.trim();
-    if (!name) {
-      setNotice("El nombre no puede estar vacío.");
-      return;
-    }
-    update((d) => ({
-      ...d,
-      [collection]: d[collection].map((entry) =>
-        entry.id === item.id ? { ...entry, name } : entry,
-      ),
-    }));
-    setNotice("Nombre actualizado. El GPX original no se ha modificado.");
-  }
+
   function deleteItem(collection, item) {
     if (
       !window.confirm(
@@ -324,8 +314,16 @@ export default function LocalApp({ onLogout }) {
   }
   function saveItemMetadata(item, metadata) {
     const key = item.kind === "segment" ? "segments" : "routes";
+    const fields = {
+      name: metadata.name.trim(),
+      completed: metadata.completed,
+      description: metadata.description,
+      author: metadata.author,
+      technicalDifficulty: metadata.technicalDifficulty,
+      physicalDifficulty: metadata.physicalDifficulty,
+    };
     update((current) => ({ ...current, [key]: current[key].map((entry) => entry.id === item.id
-      ? { ...entry, completed: metadata.completed, description: metadata.description } : entry) }));
+      ? { ...entry, ...fields } : entry) }));
     setNotice("Datos guardados. El GPX original no se ha modificado.");
   }
   function downloadLibraryItem(item) {
@@ -462,6 +460,10 @@ export default function LocalApp({ onLogout }) {
         editorRouteName: name,
         name,
         points,
+        author: [...new Set(elements.map((element) => element.author).filter(Boolean))].join(", "),
+        technicalDifficulty: null,
+        physicalDifficulty: null,
+        overwriteTarget: null,
         description: [...new Set(elements.map((element) => element.description).filter(Boolean))].join("\n\n"),
         waypoints: copyWaypoints(keys.flatMap((key) => getGroupWaypoints(data.draft, elements.find((element) => editorRouteKey(element) === key).id))),
       };
@@ -497,6 +499,10 @@ export default function LocalApp({ onLogout }) {
       name: route.name + (route.tracks.length > 1 ? ` · tramo ${i + 1}` : ""),
       points: clone(points),
       description: annotations.description,
+      author: route.author || "",
+      technicalDifficulty: route.technicalDifficulty ?? null,
+      physicalDifficulty: route.physicalDifficulty ?? null,
+      overwriteTarget: linked ? { collection: route.kind === "segment" ? "segments" : "routes", id: route.id, revision: route.contentRevision ?? 0 } : null,
       ...(i === 0 ? { waypoints: copyWaypoints(annotations.waypoints) } : {}),
       ...(linked
         ? route.kind === "segment"
@@ -664,6 +670,7 @@ export default function LocalApp({ onLogout }) {
         editorRouteId: uid(),
         editorRouteName: secondName,
         points: parts[1],
+        overwriteTarget: null,
         waypoints: copyWaypoints(getGroupWaypoints(data.draft, id)),
       },
       ...data.draft.slice(position + 1),
@@ -740,6 +747,9 @@ export default function LocalApp({ onLogout }) {
       sourceRouteId: element?.sourceRouteId,
       completed: false,
       description: element?.description || "",
+      author: element?.author || "",
+      technicalDifficulty: element?.technicalDifficulty ?? null,
+      physicalDifficulty: element?.physicalDifficulty ?? null,
       waypoints: copyWaypoints(getGroupWaypoints(data.draft, active)),
       createdAt: new Date().toISOString(),
     };
@@ -766,7 +776,13 @@ export default function LocalApp({ onLogout }) {
       const route = await readGPXFile(
         new File([xml], `${name}.gpx`, { type: "application/gpx+xml" }),
       );
-      update((d) => ({ ...d, routes: [...d.routes, route] }));
+      Object.assign(route, {
+        author: routeRequest.elements[0]?.author || "",
+        technicalDifficulty: routeRequest.elements[0]?.technicalDifficulty ?? null,
+        physicalDifficulty: routeRequest.elements[0]?.physicalDifficulty ?? null,
+      });
+      const elementIds = routeRequest.elements.map((element) => element.id);
+      update((d) => ({ ...d, routes: [...d.routes, route], draft: linkReplacementTarget(d.draft, elementIds, { collection: "routes", id: route.id, revision: 0 }) }));
       setRouteRequest(null);
       setNotice(
         `Ruta «${name}» guardada. El original y las copias del editor se conservan.`,
@@ -774,6 +790,34 @@ export default function LocalApp({ onLogout }) {
     } catch (error) {
       setNotice(`No se pudo guardar la ruta: ${error.message}`);
     }
+  }
+
+  function overwriteEditorRoute() {
+    if (replacing || routingBusy) return;
+    const context = replacementContext(data, active);
+    if (context.reason) { setNotice(context.reason); return; }
+    const snapshot = clone(context.elements);
+    const activeId = active;
+    requestOutput("replace", snapshot, context.item.name, async () => {
+      const current = replacementContext(latestData.current, activeId);
+      if (current.reason || current.target.id !== context.target.id || current.target.revision !== context.target.revision) {
+        setNotice(current.reason || "El destino ha cambiado. Revisa y vuelve a confirmar.");
+        return;
+      }
+      const kind = context.target.collection === "segments" ? "el segmento" : "la ruta";
+      if (!window.confirm(`¿Sobreescribir ${kind} «${current.item.name}»? Se sustituirán su trazado, waypoints y archivo GPX actual. No se conservará una versión anterior. Los demás recorridos no cambiarán.`)) return;
+      setReplacing(true);
+      try {
+        const elements = snapshot.map((element, index) => index === 0 ? { ...element, description: current.item.description ?? element.description } : element);
+        const xml = exportGPX(elements, current.item.name);
+        const parsed = await readGPXFile(new File([xml], `${current.item.name}.gpx`, { type: "application/gpx+xml" }));
+        const next = replaceLibraryRoute(latestData.current, { activeId, target: current.target, parsed, updatedAt: new Date().toISOString() });
+        update(() => next);
+        setNotice(`«${current.item.name}» sobrescrito. No se conserva historial del GPX anterior.`);
+      } catch (error) {
+        setNotice(`No se pudo sobrescribir: ${error.message}`);
+      } finally { setReplacing(false); }
+    });
   }
 
   async function importBackup(event) {
@@ -802,6 +846,7 @@ export default function LocalApp({ onLogout }) {
         return {
           ...clone(e),
           ...(waypoints ? { waypoints } : {}),
+          ...(e.overwriteTarget !== undefined ? { overwriteTarget: e.overwriteTarget && idMap.has(e.overwriteTarget.id) ? { ...e.overwriteTarget, id: idMap.get(e.overwriteTarget.id) } : null } : {}),
           id: uid(),
           sourceId: idMap.get(e.sourceId) || e.sourceId,
           sourceRouteId: idMap.get(e.sourceRouteId) || e.sourceRouteId,
@@ -852,6 +897,7 @@ export default function LocalApp({ onLogout }) {
     );
   if (!data) return <main className="startup">Abriendo TudaGPX…</main>;
   const activeElement = data.draft.find((e) => e.id === active);
+  const replacement = replacementContext(data, active);
   const libraryItems = viewerLibrary(data);
   const detailBase = libraryItems.find((item) => item.id === detailId);
   const detailItem = detailBase && { ...detailBase, ...detailAnnotations };
@@ -929,6 +975,10 @@ export default function LocalApp({ onLogout }) {
               : "Solo local · privado"}{" "}
           <span>{saved}</span>
         </div>
+        <BackupMenu
+          onBackup={() => download(JSON.stringify(data, null, 2), "TudaGPX-copia.json", "application/json")}
+          onRestore={() => backupInput.current.click()}
+        />
         {onLogout && (
           <button onClick={onLogout} title="Cerrar sesión privada">
             Salir
@@ -970,7 +1020,7 @@ export default function LocalApp({ onLogout }) {
             onBack={() => closeDetails()}
             onSave={(metadata) => saveItemMetadata(detailItem, metadata)}
             onSend={editRoute}
-            onRename={(item) => renameItem(item.kind === "segment" ? "segments" : "routes", item)}
+
             onDelete={(item) => deleteItem(item.kind === "segment" ? "segments" : "routes", item)}
             onDownload={downloadLibraryItem}
           /> : <ViewerLibrary
@@ -982,22 +1032,7 @@ export default function LocalApp({ onLogout }) {
             bounds={bounds}
             visible={visibleRoutes}
             onToggle={(id) => setVisibleRoutes((ids) => toggle(ids, id))}
-            onSend={editRoute}
-            onRename={(item) =>
-              renameItem(item.kind === "segment" ? "segments" : "routes", item)
-            }
-            onDelete={(item) =>
-              deleteItem(item.kind === "segment" ? "segments" : "routes", item)
-            }
-            onDownload={downloadLibraryItem}
-            onBackup={() =>
-              download(
-                JSON.stringify(data, null, 2),
-                "TudaGPX-copia.json",
-                "application/json",
-              )
-            }
-            onRestore={() => backupInput.current.click()}
+
             onOpenDetails={openDetails}
             order={libraryOrders[tab]}
             onOrder={changeLibraryOrder}
@@ -1056,7 +1091,7 @@ export default function LocalApp({ onLogout }) {
             onMove={movePoint}
             editing={workspace === "edit" && issues === null}
 
-            routingBusy={routingBusy}
+            routingBusy={routingBusy || replacing}
             mode={editorMode}
             onAddWaypoint={(point) => requestWaypoint(point)}
             onEditWaypoint={(waypoint) => requestWaypoint(waypoint, waypoint)}
@@ -1074,7 +1109,7 @@ export default function LocalApp({ onLogout }) {
                 setRoutingConsent(false);
               },
 
-              routingBusy,
+              routingBusy: routingBusy || replacing,
               onCancelRouting: cancelRouting,
               elements: data.draft,
               active,
@@ -1132,6 +1167,9 @@ export default function LocalApp({ onLogout }) {
                 activeElement &&
                 saveSegment(activeElement.points, activeElement.name),
               onSaveRoute: saveEditorRoute,
+              onOverwrite: overwriteEditorRoute,
+              canOverwrite: !replacement.reason,
+              overwriteReason: replacement.reason,
               onExport: () =>
                 requestOutput(
                   "export",

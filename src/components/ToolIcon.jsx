@@ -1,4 +1,16 @@
 const paths = {
+  overwrite: (
+    <>
+      <path d="M4 10V3h14l3 3v15H4v-3M8 3v6h9V3M9 21v-7h8v7" />
+      <path d="M1 13h8m-3-3 3 3-3 3" />
+    </>
+  ),
+  backup: (
+    <>
+      <path d="M4 4h16v6H4zM4 14h16v6H4zM7 7h1m-1 10h1" />
+      <path d="M17 7h1m-1 10h1M6 10v4m12-4v4" />
+    </>
+  ),
   waypoint: (
     <>
       <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />

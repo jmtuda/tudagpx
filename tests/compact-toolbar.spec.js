@@ -52,6 +52,7 @@ for (const viewport of [
     ).toBeVisible();
     for (const name of [
       "Guardar ruta",
+      "Sobreescribir ruta",
       "Guardar segmento",
       "Exportar a GPX",
       "Limpiar mapa",
@@ -62,6 +63,19 @@ for (const viewport of [
       await expect(button.locator("svg")).toHaveCount(1);
       expect(await button.evaluate((node) => node.innerText.trim())).toBe("");
     }
+    expect(
+      await toolbar
+        .getByRole("group", { name: "Guardar y exportar", exact: true })
+        .getByRole("button")
+        .evaluateAll((buttons) =>
+          buttons.map((button) => button.getAttribute("aria-label")),
+        ),
+    ).toEqual([
+      "Guardar ruta",
+      "Sobreescribir ruta",
+      "Guardar segmento",
+      "Exportar a GPX",
+    ]);
     await toolbar
       .getByRole("button", { name: "Recortar trazado", exact: true })
       .click();

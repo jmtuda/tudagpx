@@ -38,7 +38,7 @@ export async function assembleUpload(sql, userId, upload, total) {
     );
   return JSON.parse(parts.map((entry) => entry.chunk).join(""));
 }
-export function validateChange(data, previous, { remove = {} } = {}) {
+export function validateChange(data, previous, { remove = {}, replace = {} } = {}) {
   validateWorkspace(data);
   if (
     data.projects.length ||
@@ -67,7 +67,39 @@ export function validateChange(data, previous, { remove = {} } = {}) {
         );
     }
   }
+  if (!replace || typeof replace !== "object" || Array.isArray(replace))
+    throw new Error("Sobrescritura explícita no válida.");
+  for (const [category, entries] of Object.entries(replace)) {
+    if (!["routes", "segments"].includes(category) || !Array.isArray(entries))
+      throw new Error("Sobrescritura explícita no válida.");
+    const seen = new Set();
+    for (const entry of entries) {
+      if (!entry || Object.keys(entry).some((key) => !["id", "revision"].includes(key)) ||
+        typeof entry.id !== "string" || !entry.id || seen.has(entry.id) ||
+        !Number.isSafeInteger(entry.revision) || entry.revision < 0 || remove[category]?.includes(entry.id))
+        throw new Error("Destino de sobrescritura inválido o repetido.");
+      seen.add(entry.id);
+      const original = previous?.[category].find((item) => item.id === entry.id);
+      const candidate = data[category].find((item) => item.id === entry.id);
+      if (!original || !candidate) throw new Error("No existe el destino de sobrescritura.");
+      if ((original.contentRevision ?? 0) !== entry.revision) {
+        const error = new Error("El destino ha cambiado. Conserva tu copia.");
+        error.code = "40001";
+        throw error;
+      }
+      if ((candidate.contentRevision ?? 0) <= entry.revision)
+        throw new Error("La revisión nueva debe ser mayor que la confirmada.");
+    }
+  }
+  const replaced = (category, id) => replace[category]?.some((entry) => entry.id === id);
+  for (const category of ["routes", "segments"])
+    for (const original of previous?.[category] || []) {
+      const next = data[category].find((item) => item.id === original.id);
+      if (next && !replaced(category, original.id) && (next.contentRevision ?? 0) !== (original.contentRevision ?? 0))
+        throw new Error("Cambiar la revisión exige sobrescritura explícita.");
+    }
   for (const original of previous?.routes || []) {
+    if (replaced("routes", original.id)) continue;
     const next = data.routes.find((route) => route.id === original.id);
     if (!next && remove.routes?.includes(original.id)) continue;
     if (
@@ -75,16 +107,19 @@ export function validateChange(data, previous, { remove = {} } = {}) {
       next.original !== original.original ||
       next.originalBase64 !== original.originalBase64 ||
       !isDeepStrictEqual(next.tracks, original.tracks) ||
+      !isDeepStrictEqual(next.points, original.points) ||
       !isDeepStrictEqual(next.waypoints ?? [], original.waypoints ?? [])
     )
       throw new Error("No se permite sustituir ni eliminar originales.");
   }
   for (const original of previous?.segments || []) {
+    if (replaced("segments", original.id)) continue;
     const next = data.segments.find((segment) => segment.id === original.id);
     if (!next && remove.segments?.includes(original.id)) continue;
     if (
       !next ||
       !isDeepStrictEqual(next.points, original.points) ||
+      !isDeepStrictEqual(next.tracks, original.tracks) ||
       next.original !== original.original ||
       next.originalBase64 !== original.originalBase64 ||
       !isDeepStrictEqual(next.waypoints ?? [], original.waypoints ?? [])

@@ -1,5 +1,15 @@
 # Progreso
 
+## Simplificación solicitada, autor/dificultades y sobrescritura confirmada
+
+Aplicadas las indicaciones del MD: listado solo con nombre, métricas, casilla/color; sin Pendiente ni contenido inferior y sin recuadro de backup. Copias de seguridad accesibles mediante icono de cabecera. En detalle, acciones SVG en fila con el estado y nombre editable en el mismo formulario de Editar datos. Autor y dificultades técnica/física para rutas y segmentos, enteros 1–5 o Sin valorar, con escala verde–rojo/números/texto. Realizada editable también en legacy; waypoints editables para todos los recorridos al enviar una copia al editor, sin campo Realizada adicional en los waypoints (aclarado por el propietario).
+
+Sobreescribir ruta junto a Guardar ruta: validación GPX antes de confirmación, cancelación sin cambios, destino identificado y advertencia de ausencia de historial. Conserva id, orden, nombre y metadatos, sustituye solo geometría/GPX/waypoints del destino, sin cambiar otros originales ni copias. contentRevision y overwriteTarget impiden pisar una revisión más nueva. Guardar nueva ruta enlaza el archivo con la nueva identidad; externos/partes separadas sin destino deben guardarse primero. Backups remapean destinos a identidades restauradas.
+
+SQL006 de solo definiciones instalada con guardas de integridad; se mantiene la definición autorizada, sin actualización remota adicional de endurecimientos no aprobados. Readback padre exacto de ocho funciones. Verificación real pequeña de metadatos y reemplazos 0→2, posteriores y multipart, conflictos, originales ajenos y un head; limpieza sintética 0 heads/0 partes. Metadatos medidos: 195 B enviados para ruta, 192 B desde Neon y 13 B al cliente, una consulta. Sin descargar biblioteca propietaria.
+
+Verificado por el padre: lint, build cloud, 149 pruebas Chrome y 49 Node, pruebas reales Neon y comparación de definiciones, capturas de móvil/escritorio. Recuentos y pruebas previos conservados debajo como historia técnica, no especificación vigente. Documentación y contexto adaptados a la excepción explícita de sobrescritura; sin papelera ni historial oculto.
+
 ## Ficha individual, metadatos, ordenación y waypoints
 
 - Rutas y segmentos con Realizada/Pendiente y descripción multilínea. Ficha individual al pulsar cuerpo/nombre, con mapa/perfil únicamente del recorrido, descripción y lista de waypoints. Hash privado y navegación Atrás/Adelante, regreso con filtros/selecciones conservados; checkbox/acciones siguen independientes. Editar datos/Guardar datos solo cambia metadatos.

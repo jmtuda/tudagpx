@@ -113,12 +113,19 @@ test("importa varios tramos, superpone, conserva original y recarga", async ({
         exact: true,
       }),
     })
+    .getByRole("link", { name: "Ruta de prueba & original", exact: true })
+    .click();
+  await page
+    .getByRole("complementary", { name: "Detalle del recorrido" })
     .getByRole("button", { name: "Descargar GPX", exact: true })
     .click();
   const dl = await downloadPromise;
   expect(await readFile(await dl.path(), "utf8")).toBe(
     await readFile(fixture, "utf8"),
   );
+  await page
+    .getByRole("button", { name: "← Volver a la biblioteca", exact: true })
+    .click();
   await sendLibraryItem(page, "route", -1);
   const imported = await state(page);
   for (const [i, track] of imported.routes.at(-1).tracks.entries()) {
@@ -262,7 +269,7 @@ test("dibujo libre, recorte, eliminación, nuevo segmento y copia recuperable", 
   expect(before.segments.at(-1).points).toEqual(before.draft[0].points);
   await showLibrary(page, "route");
   await page
-    .locator(".sidebar-footer summary", { hasText: "Copias de seguridad" })
+    .getByRole("button", { name: "Copias de seguridad", exact: true })
     .click();
   const promise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar copia completa" }).click();
@@ -364,7 +371,7 @@ test("versiones antiguas recuperadas como trabajo visible; copia JSON aditiva si
   expect((await state(page)).projects).toEqual([]);
   await showLibrary(page, "route");
   await page
-    .locator(".sidebar-footer summary", { hasText: "Copias de seguridad" })
+    .getByRole("button", { name: "Copias de seguridad", exact: true })
     .click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar copia completa" }).click();
@@ -439,7 +446,7 @@ test("versiones antiguas recuperadas como trabajo visible; copia JSON aditiva si
   expect(await state(page)).toEqual(final);
   await showLibrary(page, "route");
   await page
-    .locator(".sidebar-footer summary", { hasText: "Copias de seguridad" })
+    .getByRole("button", { name: "Copias de seguridad", exact: true })
     .click();
   const roundtrip = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar copia completa" }).click();
@@ -708,12 +715,17 @@ test("originales UTF-8 con BOM y UTF-16 conservan exactamente sus bytes", async 
       })
       .last();
     await card.getByRole("checkbox").check();
+    await card.getByRole("link").click();
     const promise = page.waitForEvent("download");
-    await card
+    await page
+      .getByRole("complementary", { name: "Detalle del recorrido" })
       .getByRole("button", { name: "Descargar GPX", exact: true })
       .click();
     const dl = await promise;
     expect(await readFile(await dl.path())).toEqual(bytes);
+    await page
+      .getByRole("button", { name: "← Volver a la biblioteca", exact: true })
+      .click();
   }
   await persisted(page);
   const d = await state(page);

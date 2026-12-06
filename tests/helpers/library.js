@@ -1,5 +1,22 @@
 import { expect } from "@playwright/test";
 
+// Saving changes only this explicit link; every other field remains exact,
+// including geometry, waypoints, source identifiers and unrelated open files.
+export function routeSavedDraft(
+  draft,
+  route,
+  ids = draft.map((item) => item.id),
+) {
+  return draft.map((item) =>
+    ids.includes(item.id)
+      ? {
+          ...item,
+          overwriteTarget: { collection: "routes", id: route.id, revision: 0 },
+        }
+      : item,
+  );
+}
+
 export async function confirmRouteSave(page) {
   const dialog = page.getByRole("dialog", {
     name: "Guardar ruta",
@@ -29,7 +46,9 @@ export async function sendLibraryItem(page, kind = "segment", index = 0, name) {
     ? cards.filter({ has: page.getByRole("heading", { name, exact: true }) })
     : cards.nth(index);
   await card.getByRole("checkbox").check();
-  await card
+  await card.getByRole("link").click();
+  await page
+    .getByRole("complementary", { name: "Detalle del recorrido", exact: true })
     .getByRole("button", { name: "Enviar al editor", exact: true })
     .click();
   await expect(

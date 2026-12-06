@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { validateChange } from "../server/workspaceTransport.js";
-import { pinLibraries, sendLibraryItem, showLibrary } from "./helpers/library";
+import {
+  pinLibraries,
+  sendLibraryItem,
+  showLibrary,
+  routeSavedDraft,
+} from "./helpers/library";
 
 const fixture = new URL("./fixtures/ruta.gpx", import.meta.url).pathname;
 async function state(page) {
@@ -28,15 +33,37 @@ async function confirm(page, button, accept, name) {
   await button.click();
 }
 async function rename(page, name, value) {
-  page.once("dialog", async (dialog) => {
-    expect(dialog.type()).toBe("prompt");
-    expect(dialog.defaultValue()).toBe(name);
-    if (value === null) await dialog.dismiss();
-    else await dialog.accept(value);
+  const detail = page.getByRole("complementary", {
+    name: "Detalle del recorrido",
   });
-  await page
-    .getByRole("button", { name: `Editar nombre de ${name}`, exact: true })
+  if (!(await detail.isVisible())) {
+    await page
+      .locator(".viewer-route-card")
+      .getByRole("link", { name, exact: true })
+      .click();
+  }
+  await detail
+    .getByRole("button", { name: "Editar datos", exact: true })
     .click();
+  const input = detail.getByLabel("Nombre", { exact: true });
+  await expect(input).toHaveValue(name);
+  if (value !== null) await input.fill(value);
+  if (value === null) {
+    await detail
+      .getByRole("button", { name: "Cancelar cambios", exact: true })
+      .click();
+  } else if (!value.trim()) {
+    await expect(
+      detail.getByRole("button", { name: "Guardar datos", exact: true }),
+    ).toBeDisabled();
+    await detail
+      .getByRole("button", { name: "Cancelar cambios", exact: true })
+      .click();
+  } else {
+    await detail
+      .getByRole("button", { name: "Guardar datos", exact: true })
+      .click();
+  }
 }
 for (const width of [1440, 390]) {
   test(`renombrar y borrar ruta con confirmación sin sobrescribir original ni cerrar copia en ${width}px`, async ({
@@ -56,21 +83,33 @@ for (const width of [1440, 390]) {
     await rename(page, original.name, "  Ruta con nombre nuevo 🏔  ");
     const name = "Ruta con nombre nuevo 🏔";
     const renamed = await state(page);
-    expect(renamed.routes.at(-1)).toEqual({ ...original, name });
+    expect(renamed.routes.at(-1)).toEqual({
+      ...original,
+      name,
+      completed: original.completed === true,
+      description: original.description || "",
+      author: original.author || "",
+      technicalDifficulty: original.technicalDifficulty ?? null,
+      physicalDifficulty: original.physicalDifficulty ?? null,
+    });
     expect(renamed.draft).toEqual(before.draft);
     await expect(
       page.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
     await confirm(
       page,
-      page.getByRole("button", { name: `Borrar ${name}`, exact: true }),
+      page
+        .getByRole("complementary", { name: "Detalle del recorrido" })
+        .getByRole("button", { name: "Borrar", exact: true }),
       false,
       name,
     );
     expect(await state(page)).toEqual(renamed);
     await confirm(
       page,
-      page.getByRole("button", { name: `Borrar ${name}`, exact: true }),
+      page
+        .getByRole("complementary", { name: "Detalle del recorrido" })
+        .getByRole("button", { name: "Borrar", exact: true }),
       true,
       name,
     );
@@ -138,11 +177,16 @@ for (const width of [1440, 390]) {
     expect(renamed.segments[0]).toEqual({
       ...original,
       name: "Segmento renombrado",
+      completed: original.completed === true,
+      description: original.description || "",
+      author: original.author || "",
+      technicalDifficulty: original.technicalDifficulty ?? null,
+      physicalDifficulty: original.physicalDifficulty ?? null,
     });
     await confirm(
       page,
       page.getByRole("button", {
-        name: "Borrar Segmento renombrado",
+        name: "Borrar",
         exact: true,
       }),
       false,
@@ -152,7 +196,7 @@ for (const width of [1440, 390]) {
     await confirm(
       page,
       page.getByRole("button", {
-        name: "Borrar Segmento renombrado",
+        name: "Borrar",
         exact: true,
       }),
       true,
@@ -223,7 +267,11 @@ for (const kind of ["ruta", "segmento"]) {
       )
       .toBe(before[kind === "ruta" ? "routes" : "segments"].length + 1);
     const after = await state(page);
-    expect(after.draft).toEqual(before.draft);
+    expect(after.draft).toEqual(
+      kind === "ruta"
+        ? routeSavedDraft(before.draft, after.routes.at(-1))
+        : before.draft,
+    );
     expect(after.routes.slice(0, before.routes.length)).toEqual(before.routes);
     if (kind === "ruta")
       expect(after.routes).toHaveLength(before.routes.length + 1);

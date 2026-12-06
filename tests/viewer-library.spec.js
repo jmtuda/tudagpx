@@ -79,17 +79,27 @@ for (const width of [1440, 390]) {
         card.getByRole("button", { name: "Enviar al editor", exact: true }),
       ).toHaveCount(0);
       await card.getByRole("checkbox").check();
-      await expect(card.getByRole("button")).toHaveCount(4);
-      await expect(
-        card.getByRole("button", { name: "Enviar al editor", exact: true }),
-      ).toBeVisible();
+      await expect(card.getByRole("button")).toHaveCount(0);
+      await expect(card).not.toContainText(/Pendiente|Realizada/);
       await expect(card).not.toContainText("bajada");
-      await expect(
-        card
-          .getByRole("button", { name: "Descargar GPX", exact: true })
-          .locator("svg"),
-      ).toBeVisible();
-      const boxes = await card.getByRole("button").evaluateAll((nodes) =>
+      await card.getByRole("link").click();
+      const detail = page.getByRole("complementary", {
+        name: "Detalle del recorrido",
+      });
+      const actions = detail.locator(".detail-actions");
+      await expect(actions.getByRole("button")).toHaveCount(4);
+      for (const name of [
+        "Enviar al editor",
+        "Editar datos",
+        "Borrar",
+        "Descargar GPX",
+      ]) {
+        const action = actions.getByRole("button", { name, exact: true });
+        await expect(action).toBeVisible();
+        await expect(action.locator("svg")).toHaveCount(1);
+        expect((await action.textContent()).trim()).toBe("");
+      }
+      const boxes = await actions.getByRole("button").evaluateAll((nodes) =>
         nodes.map((node) => {
           const r = node.getBoundingClientRect();
           return { x: r.x, right: r.right, y: r.y + r.height / 2 };
@@ -98,8 +108,13 @@ for (const width of [1440, 390]) {
       expect(
         Math.max(...boxes.map((b) => b.y)) - Math.min(...boxes.map((b) => b.y)),
       ).toBeLessThan(2);
-      const cardBox = await card.boundingBox();
+      const cardBox = await detail.boundingBox();
       expect(boxes.at(-1).right).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+      await detail
+        .getByRole("button", { name: "← Volver a la biblioteca", exact: true })
+        .click();
+      await expect(card.getByRole("checkbox")).toBeChecked();
+      await expect(card.getByRole("button")).toHaveCount(0);
     }
     await expect(page.locator("path.viewer-route-selected")).toHaveCount(2);
     await expect(page.locator(".elevation-route-metric")).toHaveCount(2);
@@ -146,7 +161,9 @@ for (const width of [1440, 390]) {
       await category(page, kind);
       const card = page.locator(`.viewer-route-card[data-kind="${kind}"]`);
       await card.getByRole("checkbox").check();
-      await card
+      await card.getByRole("link").click();
+      await page
+        .getByRole("complementary", { name: "Detalle del recorrido" })
         .getByRole("button", { name: "Enviar al editor", exact: true })
         .click();
       await expect(
@@ -171,6 +188,10 @@ for (const width of [1440, 390]) {
     await category(page, "segment");
     await page
       .locator('.viewer-route-card[data-kind="segment"]')
+      .getByRole("link")
+      .click();
+    await page
+      .getByRole("complementary", { name: "Detalle del recorrido" })
       .getByRole("button", { name: "Enviar al editor", exact: true })
       .click();
     const repeated = (await state(page)).draft;

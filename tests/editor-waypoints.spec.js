@@ -205,7 +205,7 @@ test("recortar, dividir, unir y restaurar JSON conserva anotaciones y remapea co
   expect(merged.draft[0].description).toBe(initial.routes[0].description);
   expect(merged.routes).toEqual(initial.routes);
   await showLibrary(page, "route");
-  await page.getByText("Copias de seguridad", { exact: true }).click();
+  await page.getByRole("button", { name: "Copias de seguridad", exact: true }).click();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar copia completa", exact: true }).click();
   const downloaded = await downloadPromise;

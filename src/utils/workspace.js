@@ -1,4 +1,5 @@
 import { collectWaypoints, validateWaypoints } from "./waypoints.js";
+import { validateRouteMetadata, validateOverwriteTarget } from "./routeMetadata.js";
 
 // Modelo local independiente del proveedor de almacenamiento y de Leaflet.
 export const uid = () => crypto.randomUUID();
@@ -288,11 +289,7 @@ export function validateWorkspace(data) {
   const ids = new Set();
   const checkMetadata = (item) => {
     validateWaypoints(item.waypoints);
-    if (
-      (item.completed !== undefined && typeof item.completed !== "boolean") ||
-      (item.description !== undefined && typeof item.description !== "string")
-    )
-      throw new Error("Metadatos de trazado inválidos.");
+    validateRouteMetadata(item);
   };
   const check = (item, tracks, allowEmpty = false) => {
     checkMetadata(item);
@@ -342,7 +339,12 @@ export function validateWorkspace(data) {
     }
   });
   data.segments.forEach((s) => check(s, [s.points]));
-  data.draft.forEach((e) => check(e, [e.points], true));
+  data.draft.forEach((e) => {
+    check(e, [e.points], true);
+    validateOverwriteTarget(e.overwriteTarget);
+  });
+  if ([...data.routes, ...data.segments].some((item) => Object.hasOwn(item, "overwriteTarget")))
+    throw new Error("El destino de sobrescritura solo pertenece al borrador.");
   data.projects.forEach((p) => {
     if (
       typeof p.id !== "string" ||

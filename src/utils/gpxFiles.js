@@ -38,7 +38,16 @@ export async function readGPXFile(file) {
       reject(new Error("No se ha podido conservar el archivo original."));
     reader.readAsDataURL(file);
   });
-  return { ...route, completed: false, description: route.description || "", originalBase64 };
+  return {
+    ...route,
+    completed: false,
+    description: route.description || "",
+    author: route.author || "",
+    technicalDifficulty: null,
+    physicalDifficulty: null,
+    contentRevision: 0,
+    originalBase64,
+  };
 }
 export function originalContent(route) {
   return route.originalBase64

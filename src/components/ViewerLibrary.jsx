@@ -1,7 +1,6 @@
 import { colors, stats } from "../utils/workspace";
 import { filterRoutes } from "../utils/routeFilters";
 import { RouteFilters } from "./RouteFilters";
-import ToolIcon from "./ToolIcon";
 import { LibrarySort } from "./LibrarySort";
 import { orderLibrary } from "../utils/libraryOrder";
 
@@ -14,12 +13,6 @@ export function ViewerLibrary({
   bounds,
   visible,
   onToggle,
-  onSend,
-  onRename,
-  onDelete,
-  onDownload,
-  onBackup,
-  onRestore,
   onOpenDetails,
   order = "added-asc",
   onOrder,
@@ -96,40 +89,6 @@ export function ViewerLibrary({
                 </span>
                 {metrics.missing > 0 && <small> · elevación parcial</small>}
               </span>
-              <span className={`completion-badge ${item.completed ? "is-completed" : ""}`}>{item.completed ? "✓ Realizada" : "Pendiente"}</span>
-              {item.description && <p className="card-description">{item.description}</p>}
-              {selected && (
-                <div className="catalog-actions viewer-catalog-actions">
-                  <button
-                    className="send-to-editor"
-                    title={`Enviar una copia de ${item.name} al editor`}
-                    onClick={() => onSend(item)}
-                  >
-                    Enviar al editor
-                  </button>
-
-                  <button
-                    aria-label={`Editar nombre de ${item.name}`}
-                    onClick={() => onRename(item)}
-                  >
-                    Editar nombre
-                  </button>
-                  <button
-                    aria-label={`Borrar ${item.name}`}
-                    onClick={() => onDelete(item)}
-                  >
-                    Borrar
-                  </button>
-                  <button
-                    className="download-gpx-icon"
-                    aria-label="Descargar GPX"
-                    title={`Descargar GPX de ${item.name}`}
-                    onClick={() => onDownload(item)}
-                  >
-                    <ToolIcon name="export" />
-                  </button>
-                </div>
-              )}
             </article>
           );
         })}
@@ -143,16 +102,6 @@ export function ViewerLibrary({
           </p>
         )}
       </div>
-      <footer className="sidebar-footer">
-        <details className="backup-controls">
-          <summary>Copias de seguridad</summary>
-          <div className="tools">
-            <button onClick={onBackup}>Descargar copia completa</button>
-            <button onClick={onRestore}>Añadir copia de seguridad</button>
-          </div>
-        </details>
-        <small>Originales protegidos · sin conexión a Supabase</small>
-      </footer>
     </aside>
   );
 }

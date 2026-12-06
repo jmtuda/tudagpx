@@ -114,7 +114,9 @@ for (const width of [1440, 390]) {
     await page.reload();
     expect((await state(page)).draft).toEqual(updated.draft);
     await page.getByRole("tab", { name: "Ver rutas", exact: true }).click();
-    await page.getByText("Copias de seguridad", { exact: true }).click();
+    await page
+      .getByRole("button", { name: "Copias de seguridad", exact: true })
+      .click();
     const download = page.waitForEvent("download");
     await page
       .getByRole("button", { name: "Descargar copia completa", exact: true })

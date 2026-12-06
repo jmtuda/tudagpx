@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { confirmRouteSave } from "./helpers/library";
+import { confirmRouteSave, routeSavedDraft } from "./helpers/library";
 import { pinLibraries, sendViewerRoute } from "./helpers/library";
 const fixture = new URL("./fixtures/ruta.gpx", import.meta.url).pathname;
 async function state(page) {
@@ -79,19 +79,21 @@ for (const width of [1440, 390]) {
     expect(saved.routes.at(-1).tracks).toEqual([split.draft[1].points]);
     expect(saved.routes.at(-1).originalBase64).toBeTruthy();
     expect(saved.segments.at(-1).points).toEqual(split.draft[1].points);
-    expect(saved.draft).toEqual(split.draft);
+    expect(saved.draft).toEqual(
+      routeSavedDraft(split.draft, saved.routes.at(-1), [split.draft[1].id]),
+    );
     await files.getByRole("button", { name: /^Cerrar .*parte 2/ }).click();
     const closed = await state(page);
     expect(closed.draft).toEqual([split.draft[0], split.draft[2]]);
     await page.getByRole("button", { name: "↶ Deshacer", exact: true }).click();
-    expect((await state(page)).draft).toEqual(split.draft);
+    expect((await state(page)).draft).toEqual(saved.draft);
     await page.getByRole("button", { name: "↶ Deshacer", exact: true }).click();
     expect((await state(page)).draft).toEqual(before.draft);
     await page.getByRole("button", { name: "↷ Rehacer", exact: true }).click();
-    expect((await state(page)).draft).toEqual(split.draft);
+    expect((await state(page)).draft).toEqual(saved.draft);
     await page.reload();
     await page.getByRole("tab", { name: "Editar", exact: true }).click();
-    expect((await state(page)).draft).toEqual(split.draft);
+    expect((await state(page)).draft).toEqual(saved.draft);
     await expect(files.getByRole("tab")).toHaveCount(2);
   });
 }

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { sendLibraryItem, routeSavedDraft } from "./helpers/library";
 
 const fixture = new URL("./fixtures/ruta.gpx", import.meta.url);
 async function state(page) {
@@ -51,11 +52,7 @@ for (const width of [1440, 390]) {
       .first()
       .getByRole("checkbox")
       .check();
-    await page
-      .locator(".viewer-route-card")
-      .first()
-      .getByRole("button", { name: "Enviar al editor", exact: true })
-      .click();
+    await sendLibraryItem(page, "route", 0);
     const before = await state(page);
     expect(before.draft.length).toBeGreaterThan(0);
     const bytes = await readFile(fixture);
@@ -135,13 +132,22 @@ for (const kind of ["ruta", "segmento"]) {
       exact: true,
     });
     const name = `Externa guardada como ${kind}`;
-    await dialog.getByRole("textbox").fill(name);
+    await dialog
+      .getByLabel(
+        kind === "ruta" ? "Nombre de la ruta" : "Nombre del segmento",
+        { exact: true },
+      )
+      .fill(name);
     await dialog
       .getByRole("button", { name: `Guardar ${kind}`, exact: true })
       .click();
     await expect(dialog).toBeHidden();
     const saved = await state(page);
-    expect(saved.draft).toEqual(opened.draft);
+    expect(saved.draft).toEqual(
+      kind === "ruta"
+        ? routeSavedDraft(opened.draft, saved.routes.at(-1))
+        : opened.draft,
+    );
     if (kind === "ruta") {
       expect(saved.routes).toHaveLength(before.routes.length + 1);
       expect(saved.routes.at(-1).name).toBe(name);

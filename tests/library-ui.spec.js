@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import {
   confirmRouteSave,
+  routeSavedDraft,
   pinLibraries,
   sendLibraryItem,
 } from "./helpers/library";
@@ -198,5 +199,7 @@ test("avisos: cinco segundos, reinicio al repetir y cierre manual", async ({
   const after = await state(page);
   expect(after.routes).toHaveLength(before.routes.length + 4);
   expect(after.routes.slice(0, before.routes.length)).toEqual(before.routes);
-  expect(after.draft).toEqual(before.draft);
+  expect(after.draft).toEqual(
+    routeSavedDraft(before.draft, after.routes.at(-1)),
+  );
 });

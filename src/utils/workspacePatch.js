@@ -45,6 +45,18 @@ export function createWorkspacePatch(previous, next) {
       const existing = old.get(item.id);
       if (sameValue(existing, item)) continue;
       const fields = {};
+      if (existing && ["routes", "segments"].includes(collection)) {
+        const before = existing.contentRevision ?? 0;
+        const after = item.contentRevision ?? 0;
+        if (!Number.isSafeInteger(after) || after < before)
+          throw new Error("La revisión de contenido no puede retroceder.");
+        if (after > before) {
+          ((patch.replace ||= {})[collection] ||= []).push({ id: item.id, revision: before });
+        } else if (["original", "originalBase64", "tracks", "points", "waypoints"].some((key) =>
+          !sameValue(key === "waypoints" ? existing[key] ?? [] : existing[key], key === "waypoints" ? item[key] ?? [] : item[key]))) {
+          throw new Error("Cambiar un original exige una sobrescritura explícita.");
+        }
+      }
       if (
         existing &&
         Object.keys(existing).some((key) => !Object.hasOwn(item, key))

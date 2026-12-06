@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { pinLibraries, sendLibraryItem } from "./helpers/library";
+import {
+  pinLibraries,
+  sendLibraryItem,
+  routeSavedDraft,
+} from "./helpers/library";
 import { readFile } from "node:fs/promises";
 const fixture = new URL("./fixtures/ruta.gpx", import.meta.url).pathname;
 async function state(page) {
@@ -11,7 +15,7 @@ async function state(page) {
   );
 }
 for (const width of [1440, 390]) {
-  test(`visor muestra cuatro acciones solo al seleccionar ${width}`, async ({
+  test(`visor sin acciones en fichas y cuatro iconos en detalle ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 950 });
@@ -26,19 +30,32 @@ for (const width of [1440, 390]) {
       card.getByRole("button", { name: "Enviar al editor", exact: true }),
     ).toHaveCount(0);
     await check.check();
-    expect(await card.getByRole("button").allTextContents()).toEqual([
+    await expect(card.getByRole("button")).toHaveCount(0);
+    await expect(card).not.toContainText(/Pendiente|Realizada/);
+    await card.getByRole("link").click();
+    const detail = page.getByRole("complementary", {
+      name: "Detalle del recorrido",
+    });
+    const actions = detail.locator(".detail-actions");
+    await expect(actions.getByRole("button")).toHaveCount(4);
+    for (const name of [
       "Enviar al editor",
-      "Editar nombre",
+      "Editar datos",
       "Borrar",
-      "",
-    ]);
-    const boxes = await card
+      "Descargar GPX",
+    ]) {
+      const button = actions.getByRole("button", { name, exact: true });
+      await expect(button).toBeVisible();
+      await expect(button.locator("svg")).toHaveCount(1);
+      expect((await button.textContent()).trim()).toBe("");
+    }
+    const boxes = await actions
       .getByRole("button")
       .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top));
     expect(new Set(boxes).size).toBe(1);
     const before = await state(page);
     const downloading = page.waitForEvent("download");
-    await card
+    await detail
       .getByRole("button", { name: "Descargar GPX", exact: true })
       .click();
     expect(await readFile(await (await downloading).path())).toEqual(
@@ -75,13 +92,22 @@ for (const kind of ["ruta", "segmento"]) {
     await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
     expect(await state(page)).toEqual(before);
     await action.click();
-    await dialog.getByRole("textbox").fill(`Nueva ${kind} probada`);
+    await dialog
+      .getByLabel(
+        kind === "ruta" ? "Nombre de la ruta" : "Nombre del segmento",
+        { exact: true },
+      )
+      .fill(`Nueva ${kind} probada`);
     await dialog
       .getByRole("button", { name: `Guardar ${kind}`, exact: true })
       .click();
     await expect(dialog).toHaveCount(0);
     const after = await state(page);
-    expect(after.draft).toEqual(before.draft);
+    expect(after.draft).toEqual(
+      kind === "ruta"
+        ? routeSavedDraft(before.draft, after.routes.at(-1))
+        : before.draft,
+    );
     expect(after.routes.slice(0, before.routes.length)).toEqual(before.routes);
     expect(after.segments.slice(0, before.segments.length)).toEqual(
       before.segments,

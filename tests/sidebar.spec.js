@@ -62,13 +62,19 @@ for (const width of [1440, 390]) {
     await expect(card).toContainText("subida");
     await expect(card).not.toContainText("bajada");
     await card.getByRole("checkbox").check();
-    const actions = card.locator(".catalog-actions");
+    await expect(card.getByRole("button")).toHaveCount(0);
+    await expect(card).not.toContainText(/Pendiente|Realizada/);
+    await card.getByRole("link").click();
+    const detail = page.getByRole("complementary", {
+      name: "Detalle del recorrido",
+    });
+    const actions = detail.locator(".detail-actions");
     await expect(actions.getByRole("button")).toHaveCount(4);
     await expect(
-      actions.getByRole("button", { name: /^Editar nombre de/ }),
+      actions.getByRole("button", { name: "Editar datos", exact: true }),
     ).toBeVisible();
     await expect(
-      actions.getByRole("button", { name: /^Borrar / }),
+      actions.getByRole("button", { name: "Borrar", exact: true }),
     ).toBeVisible();
     await expect(
       actions.getByRole("button", { name: "Descargar GPX", exact: true }),
@@ -84,6 +90,9 @@ for (const width of [1440, 390]) {
         nodes.map((node) => node.getBoundingClientRect().y),
       );
     expect(Math.max(...boxes) - Math.min(...boxes)).toBeLessThanOrEqual(1);
+    await detail
+      .getByRole("button", { name: "← Volver a la biblioteca", exact: true })
+      .click();
     await card.getByRole("checkbox").uncheck();
     await expect(card.locator(".card-actions")).toHaveCount(0);
     await expect(card.getByRole("button")).toHaveCount(0);
