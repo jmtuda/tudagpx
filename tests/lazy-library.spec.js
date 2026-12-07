@@ -4,11 +4,11 @@ import { readFile } from "node:fs/promises";
 // Synthetic browser transport fixture, not a claim about production sign-in.
 async function catalogFixture(page, count = 400) {
   const points = Array.from({ length: 8000 }, (_, i) => ({ lat: 40.75 + i * 0.000002, lon: -3.99 + i * 0.000003, ele: 900 + i % 20 }));
-  const preview = Array.from({ length: 64 }, (_, i) => points[Math.round(i * (points.length - 1) / 63)]);
+
   const original = '<?xml version="1.0" encoding="UTF-8"?>\r\n<gpx version="1.1"><trk><name>Exacto ñ 🚲</name><trkseg>' + points.map((p) => `<trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele></trkpt>`).join("") + '</trkseg></trk></gpx>';
   const originalBase64 = Buffer.from(original).toString("base64");
   const summary = { km: 42.42, ascent: 1100, descent: 900, missing: 0 };
-  const data = { schema: 1, routes: Array.from({ length: count }, (_, i) => ({ id: `lazy-${i}`, name: `Ruta ${String(i).padStart(3, "0")}`, filename: `${i}.gpx`, contentRevision: 0, contentStored: true, tracks: [preview], summary, bounds: { north: 40.77, south: 40.75, west: -3.99, east: -3.96 }, completed: false, description: "Notas", author: "Autora", technicalDifficulty: null, physicalDifficulty: null, waypoints: [] })), segments: [], draft: [{ id: "pending", name: "Trabajo previo", points: points.slice(0, 3) }], draftName: "Trabajo", projects: [] };
+  const data = { schema: 1, routes: Array.from({ length: count }, (_, i) => ({ id: `lazy-${i}`, name: `Ruta ${String(i).padStart(3, "0")}`, filename: `${i}.gpx`, contentRevision: 0, contentStored: true, summary, bounds: { north: 40.77, south: 40.75, west: -3.99, east: -3.96 }, completed: false, description: "Notas", author: "Autora", technicalDifficulty: null, physicalDifficulty: null, waypoints: [] })), segments: [], draft: [{ id: "pending", name: "Trabajo previo", points: points.slice(0, 3) }], draftName: "Trabajo", projects: [] };
   let version = 10;
   const requests = [], writes = [];
   await page.route(/\/src\/utils\/cloudStore\.js(?:\?|$)/, async (route) => {
@@ -57,6 +57,7 @@ for (const width of [1440, 390]) test(`400 rutas: catálogo ligero, carga por se
   const startupMs = performance.now() - start;
   await expect(page.locator(".local-status > span")).toHaveText("Guardado en Neon");
   expect(fixture.requests).toHaveLength(0);
+  await expect(page.locator("path.viewer-route-reference, path.viewer-route-selected")).toHaveCount(0);
   const bytes = Buffer.byteLength(JSON.stringify(fixture.data));
   expect(bytes).toBeLessThan(3_000_000);
   await info.attach("catalog-performance", { body: JSON.stringify({ routes: 400, startupMs, catalogBytes: bytes, startupAssetRequests: fixture.requests.length }), contentType: "application/json" });
@@ -67,13 +68,16 @@ for (const width of [1440, 390]) test(`400 rutas: catálogo ligero, carga por se
   await expect.poll(() => fixture.requests.filter((r) => r.content === "geometry").length).toBeGreaterThan(0);
   expect(new Set(fixture.requests.map((r) => r.id))).toEqual(new Set(["lazy-0"]));
   await first.getByRole("link").click();
+  const line = page.locator("path.viewer-route-selected");
+  await expect(line).toHaveCount(1);
+  expect(await line.evaluate((path) => (path.getAttribute("d").match(/[ML]/g) || []).length)).toBe(8000);
   const panel = page.getByRole("complementary", { name: "Detalle del recorrido" });
   await panel.getByRole("button", { name: "Enviar al editor", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Editar", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/utils/localStore.js")).loadWorkspace()).draft.at(-1)?.points.length)).toBe(8000);
   const saved = await page.evaluate(async () => (await import("/src/utils/localStore.js")).loadWorkspace());
   expect(saved.draft[0].id).toBe("pending");
-  expect(saved.routes[0].tracks[0]).toHaveLength(64);
+  expect(saved.routes[0].tracks).toBeUndefined();
   expect(saved.routes.every((r) => !r.original && !r.originalBase64)).toBe(true);
   await page.screenshot({ path: info.outputPath(`lazy-400-${width}.png`) });
 });

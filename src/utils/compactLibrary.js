@@ -1,11 +1,5 @@
 import { stats } from "./workspace.js";
 
-export const PREVIEW_POINTS = 64;
-export function previewPoints(points) {
-  if (points.length <= PREVIEW_POINTS) return points;
-  return Array.from({ length: PREVIEW_POINTS }, (_, i) =>
-    points[Math.floor(i * (points.length - 1) / (PREVIEW_POINTS - 1))]);
-}
 export function libraryBounds(tracks) {
   let north = -Infinity, south = Infinity, east = -Infinity, west = Infinity;
   for (const track of tracks) for (const p of track) {
@@ -19,16 +13,13 @@ export function compactLibraryItem(item, { confirmed = false } = {}) {
   if (!item.contentStored && !confirmed) return item;
   const segment = item.kind === "segment" || Array.isArray(item.points);
   const tracks = segment ? [item.points] : item.tracks;
-  const { original: _original, originalBase64: _bytes, geometryLoaded: _loaded, kind: _kind, ...metadata } = item;
+  const { original: _original, originalBase64: _bytes, geometryLoaded: _loaded, kind: _kind, tracks: _tracks, points: _points, ...metadata } = item;
   const result = {
     ...metadata,
     contentStored: true,
     summary: item.summary || stats(tracks),
     bounds: item.bounds || libraryBounds(tracks),
-    ...(segment ? { points: previewPoints(item.points) } : { tracks: tracks.map(previewPoints) }),
   };
-  // The segment view model also exposes tracks; persist only its canonical points.
-  if (segment) delete result.tracks;
   return result;
 }
 export function compactLibraryWorkspace(data, options) {

@@ -118,7 +118,7 @@ test("rename and draft patches omit unchanged GPX and library", async () => {
   });
   const original = copy(data.routes);
   data.draft = [
-    { id: "d", name: "Copia", points: copy(data.routes[0].tracks[0]) },
+    { id: "d", name: "Copia", points: copy(fixture().routes[0].tracks[0]) },
   ];
   await remote.save(data);
   const draft = JSON.parse(h.requests.at(-1).body);
@@ -269,7 +269,7 @@ test("permanent removal syncs without originals and keeps open working copies", 
   const h = harness();
   h.db.data.segments = [{ id: "s", name: "Segmento", points: copy(fixture().routes[0].tracks[0]) }];
   h.db.data.draft = [
-    { id: "d", name: "Copia", points: copy(h.db.data.routes[0].tracks[0]) },
+    { id: "d", name: "Copia", points: copy(fixture().routes[0].tracks[0]) },
   ];
   const remote = h.remote();
   const data = await remote.load();

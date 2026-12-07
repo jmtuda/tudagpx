@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 export const migrationSource = readFileSync(new URL("../migrations/007_compact_library.sql", import.meta.url), "utf8");
 export const replacementSource = readFileSync(new URL("../migrations/006_route_replacement.sql", import.meta.url), "utf8");
+export const selectedOnlySource = readFileSync(new URL("../migrations/008_selected_only.sql", import.meta.url), "utf8");
 export function definitions(source) {
   return [...source.matchAll(/CREATE OR REPLACE FUNCTION\s+(\w+)[\s\S]*?AS \$\$([\s\S]*?)\$\$;/g)].map(([,name,body]) => ({name,body}));
 }
@@ -27,6 +28,7 @@ export function effectiveDefinitions() {
   }
   result.set("tudagpx_commit_catalog",result.get("tudagpx_save_workspace"));
   for(const {name,body} of definitions(migrationSource)) result.set(name,body);
+  for(const {name,body} of definitions(selectedOnlySource)) result.set(name,body);
   return result;
 }
 export async function verifyDefinitions(sql) {

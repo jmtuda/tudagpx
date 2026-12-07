@@ -33,7 +33,7 @@ async function main() {
   version=(await api("PUT",{version:0,data})).version;
   let doc=await head();
   assert.deepEqual(doc.draft,data.draft);assert.deepEqual(doc.routes.map(i=>i.id),["r","untouched"]);
-  assert.equal(doc.routes[0].tracks[0].length,64);assert.deepEqual(doc.routes[0].tracks[0][0],points[0]);assert.deepEqual(doc.routes[0].tracks[0].at(-1),points.at(-1));assert.equal(doc.routes[0].tracks.length,tracks.length);
+  assert.equal(doc.routes[0].tracks,undefined);assert.equal(doc.segments[0].points,undefined);
   assert.deepEqual(doc.routes[0].bounds,{north:90,south:-90,east:180,west:-180});
   const expectedStats=stats(tracks);assert.ok(Math.abs(doc.routes[0].summary.km-expectedStats.km)<1e-8);for(const field of ["ascent","descent","missing"])assert.equal(doc.routes[0].summary[field],expectedStats[field]);
   assert.ok(!("original" in doc.routes[0])&&!("originalBase64" in doc.routes[0]));

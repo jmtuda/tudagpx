@@ -10,7 +10,7 @@ import {
 
 import "leaflet/dist/leaflet.css";
 import { SelectorMapaBase } from "./MapaBase";
-import { colors, inBounds } from "../utils/workspace";
+import { colors } from "../utils/workspace";
 import { DirectTrace } from "./DirectTrace";
 import { EditorTools } from "./EditorTools";
 import { EditorTraceTabs } from "./EditorTraceTabs";
@@ -85,34 +85,25 @@ function Events({ onBounds, drawing, onDraw, focus, crosshair }) {
   return null;
 }
 
-function ViewerRoute({ route, selected, color, onClick }) {
+function ViewerRoute({ route, color, onClick }) {
   const line = useRef(null);
   const routePositions = useMemo(() => route.tracks.map(positions), [route.tracks]);
   useEffect(() => {
     const path = line.current?.getElement();
     path?.setAttribute("data-route-id", route.id);
-    path?.classList.toggle("viewer-route", selected);
-    path?.classList.toggle("viewer-route-selected", selected);
-    path?.classList.toggle("viewer-route-reference", !selected);
-    // React's list order does not reorder Leaflet's existing SVG paths.
-    // Keep inactive references below selected traces after every toggle/mount.
-    if (selected) line.current?.bringToFront();
-    else line.current?.bringToBack();
-  }, [selected, route.id]);
+    line.current?.bringToFront();
+  }, [route.id]);
   return (
     <Polyline
       ref={line}
       bubblingMouseEvents={false}
       positions={routePositions}
-      className={
-        selected
-          ? "viewer-route viewer-route-selected"
-          : "viewer-route-reference"
-      }
+      className="viewer-route viewer-route-selected"
+      smoothFactor={0}
       pathOptions={{
-        color: selected ? color : "#c1cbd0",
-        weight: selected ? 6 : 4,
-        opacity: selected ? 1 : 0.5,
+        color,
+        weight: 6,
+        opacity: 1,
       }}
       eventHandlers={{ click: onClick }}
     >
@@ -131,7 +122,6 @@ export function WorkspaceMap({
   onCenterSelection,
   onDropFiles,
   importing,
-  bounds,
 
   onBounds,
 
@@ -170,7 +160,7 @@ export function WorkspaceMap({
   const popupRoute =
     viewing && items.find((route) => route.id === routePopup?.id);
   const waypointRoutes = useMemo(() => items
-    .filter((route) => visibleRoutes.includes(route.id))
+    .filter((route) => visibleRoutes.includes(route.id) && (!route.contentStored || route.geometryLoaded))
     .map((route) => ({ id: route.id, waypoints: libraryAnnotations(route).waypoints })), [items, visibleRoutes]);
   const routeColors = editorRouteColors(data.draft);
   const profileRoutes = useMemo(
@@ -243,14 +233,12 @@ export function WorkspaceMap({
           .filter(
             (r) =>
               viewing &&
-              (visibleRoutes.includes(r.id) ||
-                r.tracks.some((points) => inBounds(points, bounds))),
+              visibleRoutes.includes(r.id) && (!r.contentStored || r.geometryLoaded),
           )
           .map((r) => (
             <ViewerRoute
               key={r.id}
               route={r}
-              selected={visibleRoutes.includes(r.id)}
               color={r.viewerColor || colors[items.indexOf(r) % colors.length]}
               onClick={(event) => {
                 onToggleRoute(r.id);
@@ -326,7 +314,7 @@ export function WorkspaceMap({
           ))}
         {viewing &&
           items
-            .filter((r) => visibleRoutes.includes(r.id))
+            .filter((r) => visibleRoutes.includes(r.id) && (!r.contentStored || r.geometryLoaded))
             .flatMap((route) =>
               route.tracks.map((points, i) => (
                 <TraceEndpoints

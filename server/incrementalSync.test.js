@@ -142,7 +142,7 @@ test("legacy oversized GET is guarded before payload leaves database", async () 
   assert.equal(result.status, 413);
   assert.match(
     result.calls[0].text,
-    /CASE WHEN octet_length\(payload::text\) <= 3000000 THEN payload ELSE NULL END/,
+    /CASE WHEN octet_length\(tudagpx_catalog_document\(payload\)::text\) <= 3000000 THEN tudagpx_catalog_document\(payload\) ELSE NULL END/,
   );
 });
 
@@ -152,7 +152,7 @@ test("download parts remain pinned to revision and return only the part", async 
     [{ chunk: "Unicode 🏔" }],
   );
   assert.deepEqual(result.body, { chunk: "Unicode 🏔" });
-  assert.match(result.calls[0].text, /substring\(payload::text/);
+  assert.match(result.calls[0].text, /substring\(tudagpx_catalog_document\(payload\)::text/);
   assert.deepEqual(result.calls[0].values, [0, DOWNLOAD_PART_SIZE, 1, DOWNLOAD_PART_SIZE, "unit-owner", 7]);
 });
 

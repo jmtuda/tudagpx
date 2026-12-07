@@ -198,7 +198,9 @@ export function createRemoteStore(fetcher = fetch, { cache } = {}) {
           throw new Error("Caché pendiente inválida. El trabajo recuperable no se ha borrado.");
         validateWorkspace(cached.data);
         validateWorkspace(cached.pending);
-        baseline = currentWorkspace(cached.data) || emptyCloudWorkspace();
+        baseline = cached.policy === CURRENT_POLICY
+          ? compactLibraryWorkspace(currentWorkspace(cached.data), { confirmed: true })
+          : currentWorkspace(cached.data) || emptyCloudWorkspace();
         version = cached.version;
         pending = currentWorkspace(cached.pending);
         stagedData = pending;
@@ -251,7 +253,7 @@ export function createRemoteStore(fetcher = fetch, { cache } = {}) {
       return snapshot(baseline);
     },
     async stage(data) {
-      stagedData = snapshot(normalizeConfirmedLibrary(data, baseline));
+      stagedData = snapshot(blocked ? data : normalizeConfirmedLibrary(data, baseline));
       pending =
         !inFlight && sameValue(stagedData, baseline) ? null : stagedData;
       await persist();

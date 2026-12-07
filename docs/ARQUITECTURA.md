@@ -1,5 +1,13 @@
 # Arquitectura de la primera versión local
 
+## Solo seleccionados, geometría completa (SQL008, vigente)
+
+El propietario descarta referencias grises y versiones simplificadas. WorkspaceMap monta únicamente IDs seleccionados (o la ficha individual), y para contentStored espera geometryLoaded antes de dibujar línea, extremos, waypoints y perfil. smoothFactor=0 desactiva la simplificación de Leaflet. Una deselección desmonta la línea; mover el mapa no descubre ni carga otros recorridos. El catálogo remoto y su caché no contienen tracks/points; compactLibrary conserva solo metadatos/summary/bounds tras confirmación. Se mantienen los assets íntegros por recorrido y las cargas bajo demanda del editor/GPX/backup.
+
+008 añade tudagpx_catalog_document, proyección SQL sin geometría de biblioteca para metadata/partes/GET heredado. Las partes se cuentan sobre esa misma proyección, sin transferir datos anteriores a Vercel. El head interno de 007 conserva su formato por compatibilidad con el commit validado, pero sus muestras no se transmiten ni renderizan. No se reescriben registros/bytes/borrador ni se modifica versión: apply-selected-only.mjs verifica trece definiciones previas, igualdad de hashes del estado/assets antes/después y readback de catorce definiciones. Una instalación nueva de 007 aplica también 008 en su transacción.
+
+Cachés antiguas confirmadas se convierten a metadatos; pendientes antiguos se normalizan contra la base confirmada para evitar falsas mutaciones de geometría. Ante conflicto, stage conserva los bytes recuperables sin compactarlos. Restaurar exige una copia completa, no un catálogo de referencias. Las notas de previews/referencias inferiores son historia, no requisitos actuales.
+
 ## Catálogo ligero y contenido bajo demanda (SQL007, vigente)
 
 La política compact-library-v2 sustituye el transporte monolítico anterior. tudagpx_workspace_versions mantiene un único head con metadatos, métricas/límites desde geometría completa, previsualizaciones deterministas de hasta 64 puntos por tramo, draft completo y draftName. tudagpx_library_assets conserva una fila actual por owner/colección/id con tracks o points completos y, cuando existe, originalBase64. No se guarda XML duplicado; gpxEncoding.js lo deriva respetando codificación/BOM. No hay assets históricos ni huérfanos: el borrado confirmado y el reemplazo con revisión son atómicos con el catálogo.

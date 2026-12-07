@@ -1,5 +1,13 @@
 # Progreso
 
+## Cambio de enfoque: únicamente seleccionados y siempre completos
+
+Eliminadas las líneas grises y la visualización progresiva desde previews. El catálogo inicial ya no transmite coordenadas de rutas/segmentos; solo metadata, métricas y límites. Al seleccionar o abrir ficha se carga la geometría íntegra y se muestra mapa/perfil/extremos; al deseleccionar desaparecen. smoothFactor=0 evita simplificar la línea en Leaflet. La separación del editor, selección independiente de filtros/categoría y originales exactos se conservan.
+
+SQL008 de solo lectura aplicada con hashes del head/assets intactos, catorce definiciones verificadas y sin reescribir trabajo del propietario. Catálogo recibido medido en esa comprobación: 47.145 B para 52 rutas/14 segmentos, sin borrador en ese momento; no se atribuye al cambio la variación del trabajo abierto por el usuario. Confirmados antiguos pierden previews solo en caché; pendientes y conflictos conservan recuperación. Copias de seguridad requieren contenidos completos.
+
+Verificado: lint/build cloud, 153 Chrome y 69 Node, 87 operaciones sintéticas reales en Neon y limpieza cero filas. Prueba de 400 rutas en escritorio/móvil con cero geometrías descargadas al entrar; una selección dibuja los 8.000 puntos del fixture en SVG, no una versión de 64 puntos, y envía los 8.000 al editor. Las pruebas de referencias se adaptan a selección explícita sin perder comprobaciones de bytes, independencia, popup, colores y retirada al deseleccionar.
+
 ## Biblioteca ágil de 300–400 rutas y corrección del acceso
 
 Corregido el bloqueo por compartir el límite de subida (1.024 partes) con la descarga de una biblioteca que había crecido hasta 1.482 partes. No es solo un aumento del límite: SQL007 separa un catálogo ligero de los contenidos actuales de cada recorrido. Previews de hasta 64 puntos/tramo, summary/bounds desde todos los puntos, geometría completa al seleccionar/abrir/enviar al editor y bytes exactos solo al descargar/crear backup. Originales almacenados una sola vez en base64, sin XML redundante. Caché de geometrías limitada a ocho entradas, concurrencia UI dos, backup secuencial con Blobs y errores iniciales con causa concreta.

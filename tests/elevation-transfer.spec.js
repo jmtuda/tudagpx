@@ -85,6 +85,7 @@ async function mountWorkspace(page) {
             { onClick: () => setViewing(false) },
             "Editor de prueba",
           ),
+          React.createElement("button", { onClick: () => setVisible(["original"]) }, "Seleccionar original"),
         ),
         React.createElement(WorkspaceMap, {
           data: { routes: [route], draft, segments: [] },
@@ -289,10 +290,11 @@ test("clic izquierdo conserva toggle, abre popup y envía solo explícitamente u
   }
   await expect(
     page.locator("#elevation-test-workspace path.viewer-route-reference"),
-  ).toHaveCount(1);
+  ).toHaveCount(0);
   await expect(
     page.locator("#elevation-test-workspace path.viewer-route-selected"),
   ).toHaveCount(0);
+  await page.getByRole("button", { name: "Seleccionar original", exact: true }).click();
   await clickRoute();
   const popup = page.locator(".viewer-route-popup");
   await expect(popup).toContainText("Original protegido");
@@ -304,6 +306,7 @@ test("clic izquierdo conserva toggle, abre popup y envía solo explícitamente u
   await expect(popup).toHaveCount(0);
   await page.getByRole("button", { name: "Visor de prueba" }).click();
   await expect(popup).toHaveCount(0);
+  await page.getByRole("button", { name: "Seleccionar original", exact: true }).click();
   await clickRoute();
   await popup
     .getByRole("button", { name: "Enviar al editor", exact: true })
@@ -319,7 +322,7 @@ test("clic izquierdo conserva toggle, abre popup y envía solo explícitamente u
   expect(sent.elements).toEqual(tracks);
 });
 
-test("integración real: popup desde referencia abre copia sin cambiar biblioteca", async ({
+test("integración real: popup desde ruta seleccionada abre copia sin cambiar biblioteca", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
@@ -332,7 +335,8 @@ test("integración real: popup desde referencia abre copia sin cambiar bibliotec
     );
   }
   const before = await saved();
-  const reference = page.locator("path.viewer-route-reference").first();
+  await page.getByRole("checkbox", { name: `Mostrar ${before.routes[0].name}`, exact: true }).check();
+  const reference = page.locator("path.viewer-route-selected").first();
   const point = await reference.evaluate((path) => {
     const point = path.getPointAtLength(path.getTotalLength() * 0.4);
     const screen = new DOMPoint(point.x, point.y).matrixTransform(

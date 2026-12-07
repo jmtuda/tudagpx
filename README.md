@@ -6,7 +6,7 @@ En la web, el trabajo se protege primero en este navegador y se sincronizan solo
 
 ## Biblioteca grande sin descargar todos los GPX
 
-La web carga primero un catálogo ligero: nombres, metadatos, métricas completas y previsualizaciones del mapa. Al seleccionar o abrir un recorrido obtiene su geometría completa; enviar al editor nunca utiliza la previsualización reducida. Descargar GPX recupera los bytes originales de ese archivo. Las referencias inactivas del mapa son aproximadas; el trazado seleccionado y su perfil usan todos los puntos. Filtrar y ordenar no descarga los originales.
+La web carga primero un catálogo ligero: nombres, metadatos y métricas, sin coordenadas ni previsualizaciones de los recorridos. El mapa empieza sin GPX dibujados. Al seleccionar uno en la lista o abrir su ficha obtiene su geometría completa y solo entonces lo muestra; no hay líneas grises ni una fase de trazado simplificado. Al deseleccionarlo desaparece. El visor no aplica la simplificación automática de líneas de Leaflet. Descargar GPX recupera los bytes originales de ese archivo. Filtrar y ordenar no descarga geometrías ni originales.
 
 Cada original se conserva una sola vez en base64, sin duplicarlo como texto XML; la geometría completa queda separada para abrirla sin descargar el archivo. No se simplifican los originales ni las copias del editor. La caché temporal retiene como máximo ocho geometrías, no toda la biblioteca. Las copias JSON completas se preparan bajo petición, por recorrido, con originales y trabajo abierto, sin crear historial oculto. La carga se ha comprobado con 400 rutas sintéticas; seleccionar muchos recorridos simultáneamente sigue requiriendo cargar y dibujar sus puntos.
 

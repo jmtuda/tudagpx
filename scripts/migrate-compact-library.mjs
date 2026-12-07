@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { cloudSQL } from "../server/catalogCloud.js";
-import { migrationSource, splitStatements, definitions, replacementSource, verifyDefinitions, normalizeWorkspaceSQL, reconstructSQL, transformSQL, aggregateSQL } from "../server/catalogMigration.js";
+import { migrationSource, selectedOnlySource, splitStatements, definitions, replacementSource, verifyDefinitions, normalizeWorkspaceSQL, reconstructSQL, transformSQL, aggregateSQL } from "../server/catalogMigration.js";
 import { transactionFixtureSQL } from "../server/catalogFixture.js";
 
 const fingerprintSQL=`SELECT md5(coalesce(string_agg(owner_id||':'||version||':'||md5(payload::text),'|' ORDER BY owner_id),'')) AS heads,
@@ -27,6 +27,7 @@ async function main() {
   sql`INSERT INTO compact_definition_guard SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='tudagpx_save_workspace' AND p.prosrc=${expected}`,
   sql.query("DO $$ BEGIN IF NOT (SELECT ok FROM compact_definition_guard) THEN RAISE EXCEPTION 'Unexpected save definition; aborted'; END IF; IF EXISTS(SELECT 1 FROM tudagpx_workspace_versions GROUP BY owner_id HAVING count(*)<>1) THEN RAISE EXCEPTION 'Unexpected historical heads'; END IF; END $$"),
   ...splitStatements(migrationSource).map(s=>sql.query(s)),
+  ...splitStatements(selectedOnlySource).map(s=>sql.query(s)),
   sql.query(normalizeWorkspaceSQL),sql.query(reconstructSQL),
   // The new implementation is exercised against a tiny synthetic owner BEFORE touching real heads.
   sql.query(transactionFixtureSQL(fixture)),

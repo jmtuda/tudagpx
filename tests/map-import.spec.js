@@ -107,7 +107,7 @@ test("archivo inválido arrastrado no altera datos y no navega fuera de la aplic
   await expect(page.getByText(/0 GPX importados/)).toBeVisible();
   await expect(page).toHaveURL(/127\.0\.0\.1:5173/);
 });
-test("rutas de la vista atenuadas, selección en el mapa y editor independiente", async ({
+test("solo rutas seleccionadas, deselección sin referencias y editor independiente", async ({
   page,
 }) => {
   await page.goto("/");
@@ -136,11 +136,8 @@ test("rutas de la vista atenuadas, selección en el mapa y editor independiente"
   });
   await page.reload();
   await state(page);
-  await expect(page.locator("path.viewer-route-reference")).toHaveCount(2);
+  await expect(page.locator("path.viewer-route-reference")).toHaveCount(0);
   await expect(page.locator("path.viewer-route-selected")).toHaveCount(0);
-  await expect(
-    page.locator("path.viewer-route-reference").first(),
-  ).toHaveAttribute("stroke-opacity", "0.5");
   const clickLine = async (locator) => {
     const point = await locator.evaluate((path) => {
       const middle = path.getPointAtLength(path.getTotalLength() / 2);
@@ -151,7 +148,7 @@ test("rutas de la vista atenuadas, selección en el mapa y editor independiente"
     });
     await page.mouse.click(point.x, point.y);
   };
-  await clickLine(page.locator("path.viewer-route-reference").first());
+  await page.getByRole("checkbox", { name: "Mostrar Local", exact: true }).check();
   await expect(page.locator("path.viewer-route-selected")).toHaveCount(1);
   await expect(page.locator("path.viewer-route-selected")).toHaveAttribute(
     "stroke-opacity",
@@ -161,7 +158,8 @@ test("rutas de la vista atenuadas, selección en el mapa y editor independiente"
   await expect(page.locator(".trace-end")).toHaveText("■");
   await expect(page.locator(".trace-endpoint-label")).toHaveCount(0);
   await clickLine(page.locator("path.viewer-route-selected"));
-  await expect(page.locator("path.viewer-route-reference")).toHaveCount(2);
+  await expect(page.locator("path.viewer-route-reference")).toHaveCount(0);
+  await expect(page.locator("path.viewer-route-selected")).toHaveCount(0);
   await expect(page.locator(".trace-endpoint")).toHaveCount(0);
   // El clic en el visor ahora alterna la selección y abre acciones de ruta.
   await page.locator(".leaflet-popup-close-button").click();

@@ -43,7 +43,7 @@ export async function handleWorkspace(req, res, sql, user) {
     }
     if (req.method === "GET" && req.query?.metadata === "1") {
       const rows =
-        await sql`SELECT version, ceil(char_length(payload::text)::numeric / ${DOWNLOAD_PART_SIZE})::int AS parts FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} ORDER BY version DESC LIMIT 1`;
+        await sql`SELECT version, ceil(char_length(tudagpx_catalog_document(payload)::text)::numeric / ${DOWNLOAD_PART_SIZE})::int AS parts FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} ORDER BY version DESC LIMIT 1`;
       return res.status(200).json({
         version: Number(rows[0]?.version || 0),
         parts: rows[0]?.parts || 0,
@@ -62,7 +62,7 @@ export async function handleWorkspace(req, res, sql, user) {
       )
         return res.status(400).json({ error: "Parte no válida." });
       const rows =
-        await sql`SELECT CASE WHEN ${part}::bigint * ${DOWNLOAD_PART_SIZE} < char_length(payload::text) THEN substring(payload::text FROM ${Math.min(part * DOWNLOAD_PART_SIZE + 1, 1000000000)}::int FOR ${DOWNLOAD_PART_SIZE}::int) ELSE NULL END AS chunk FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} AND version = ${version}`;
+        await sql`SELECT CASE WHEN ${part}::bigint * ${DOWNLOAD_PART_SIZE} < char_length(tudagpx_catalog_document(payload)::text) THEN substring(tudagpx_catalog_document(payload)::text FROM ${Math.min(part * DOWNLOAD_PART_SIZE + 1, 1000000000)}::int FOR ${DOWNLOAD_PART_SIZE}::int) ELSE NULL END AS chunk FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} AND version = ${version}`;
       return res
         .status(rows[0]?.chunk != null ? 200 : 404)
         .json(rows[0]?.chunk != null ? rows[0] : { error: "Versión o parte no encontrada." });
@@ -70,8 +70,8 @@ export async function handleWorkspace(req, res, sql, user) {
     if (req.method === "GET") {
       // Guard legacy reads in SQL, before Neon sends a potentially huge payload.
       const rows =
-        await sql`SELECT version, octet_length(payload::text) > 3000000 AS oversized,
-        CASE WHEN octet_length(payload::text) <= 3000000 THEN payload ELSE NULL END AS payload
+        await sql`SELECT version, octet_length(tudagpx_catalog_document(payload)::text) > 3000000 AS oversized,
+        CASE WHEN octet_length(tudagpx_catalog_document(payload)::text) <= 3000000 THEN tudagpx_catalog_document(payload) ELSE NULL END AS payload
         FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} ORDER BY version DESC LIMIT 1`;
       if (rows[0]?.oversized)
         return res.status(413).json({

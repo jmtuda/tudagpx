@@ -336,7 +336,7 @@ export function validateWorkspace(data) {
     ids.add(item.id);
   };
   data.routes.forEach((r) => {
-    check(r, r.tracks);
+    check(r, r.contentStored && r.tracks === undefined ? [[]] : r.tracks, r.contentStored === true);
     if (r.original !== undefined && typeof r.original !== "string")
       throw new Error("Original GPX inválido.");
     if (r.originalBase64 !== undefined) {
@@ -349,7 +349,7 @@ export function validateWorkspace(data) {
       }
     }
   });
-  data.segments.forEach((s) => check(s, [s.points]));
+  data.segments.forEach((s) => check(s, s.contentStored && s.points === undefined ? [[]] : [s.points], s.contentStored === true));
   data.draft.forEach((e) => {
     check(e, [e.points], true);
     validateOverwriteTarget(e.overwriteTarget);

@@ -45,12 +45,12 @@ function harness(count = 1, parts = 1) {
   return { remote: createRemoteStore(fetcher, { cache }), fetcher, cache, requests, originals,
     get stored() { return stored; }, set stored(v) { stored = v; }, set stale(v) { stale = v; }, set fail(v) { fail = v; } };
 }
-test("400 catalog entries start without fetching assets; previews retain exact summaries", async () => {
+test("400 catalog entries start without geometry or assets; retain exact summaries", async () => {
   const h = harness(400); const data = await h.remote.load();
   assert.equal(data.routes.length, 400);
   assert.ok(h.requests.every((r) => !r.url.includes("item=")));
   for (const [i, item] of data.routes.entries()) {
-    assert.equal(item.tracks[0].length, 64);
+    assert.equal(item.tracks, undefined);
     assert.deepEqual(item.summary, stats(h.originals[i].tracks));
     assert.equal(item.bounds.north, h.originals[i].tracks[0].at(-1).lat);
     assert.equal(item.originalBase64, undefined);
@@ -150,7 +150,7 @@ test("complete local items never fetch; original-only downloads are not retained
   for (let i = 0; i < 2; i++) {
     const downloaded = await h.remote.loadItem(data.routes[0], { original: true });
     assert.equal(downloaded.originalBase64, h.originals[0].originalBase64);
-    assert.equal(downloaded.tracks[0].length, 64);
+    assert.equal(downloaded.tracks, undefined);
   }
   assert.equal(h.requests.length, before + 4);
 });
@@ -165,4 +165,27 @@ test("independent download ceiling rejects oversized cold reads but preserves a 
   assert.equal(calls, 2);
   const remote = createRemoteStore(async () => Response.json({ parts: 10001, contentRevision: 0 }));
   await assert.rejects(remote.loadItem(compactLibraryItem(route(), { confirmed: true })), /demasiado grande/);
+});
+test("old preview caches recover pending metadata; conflicted pending bytes remain exportable", async () => {
+  const h = harness();
+  await h.remote.load();
+  const cached = structuredClone(h.stored);
+  cached.data.routes[0].tracks = h.originals[0].tracks;
+  cached.pending = structuredClone(cached.data);
+  cached.pending.routes[0].name = "Offline rename";
+  h.stored = cached;
+  const remote = createRemoteStore(h.fetcher, { cache: h.cache });
+  const pending = await remote.load();
+  await remote.save(pending);
+  assert.deepEqual(JSON.parse(h.requests.at(-1).body).patch, { routes: [{ id: "r0", fields: { name: "Offline rename" } }] });
+  const conflict = structuredClone(h.stored);
+  conflict.version = 1;
+  conflict.pending = structuredClone(conflict.data);
+  conflict.pending.routes[0].originalBase64 = h.originals[0].originalBase64;
+  h.stored = conflict;
+  const blocked = createRemoteStore(h.fetcher, { cache: h.cache });
+  const recovery = await blocked.load();
+  await blocked.stage(recovery);
+  await assert.rejects(blocked.save(recovery), /otra pestaña/);
+  assert.equal(h.stored.pending.routes[0].originalBase64, h.originals[0].originalBase64);
 });

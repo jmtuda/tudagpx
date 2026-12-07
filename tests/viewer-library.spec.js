@@ -215,8 +215,10 @@ for (const kind of ["route", "segment"]) {
     page,
   }) => {
     const before = await seed(page);
+    await page.getByRole("navigation", { name: "Biblioteca", exact: true }).getByRole("button", { name: kind === "route" ? /^Rutas/ : /^Segmentos/ }).click();
+    await page.getByRole("checkbox", { name: `Mostrar ${kind === "route" ? before.routes[0].name : before.segments[0].name}`, exact: true }).check();
     const path = page.locator(
-      `path.viewer-route-reference[data-route-id="test-${kind}"]`,
+      `path.viewer-route-selected[data-route-id="test-${kind}"]`,
     );
     const point = await path.evaluate((path) => {
       const p = path.getPointAtLength(path.getTotalLength() / 2);

@@ -104,6 +104,8 @@ export default function LocalApp({ onLogout }) {
   latestData.current = data;
   const [replacing, setReplacing] = useState(false);
   const [loadedGeometry, setLoadedGeometry] = useState({});
+  const geometrySnapshot = useRef(loadedGeometry);
+  geometrySnapshot.current = loadedGeometry;
   const geometryJobs = useRef(new Map());
   const backupBusy = useRef(false);
   const libraryItems = useMemo(() => data ? viewerLibrary(data) : [], [data]);
@@ -132,6 +134,7 @@ export default function LocalApp({ onLogout }) {
       while (active && index < entries.length) {
         const item = entries[index++];
         const key = contentKey(item);
+        if (geometrySnapshot.current[key]) continue;
         try {
           let job = geometryJobs.current.get(key);
           if (!job) {
@@ -904,8 +907,11 @@ export default function LocalApp({ onLogout }) {
     event.target.value = "";
     if (!file) return;
     try {
+      const imported = JSON.parse(await file.text());
+      if ([...(imported.routes || []), ...(imported.segments || [])].some((item) => item.contentStored))
+        throw new Error("El archivo es un catálogo, no una copia completa. Usa Descargar copia completa para incluir los recorridos.");
       const source = currentWorkspace(
-        validateWorkspace(JSON.parse(await file.text())),
+        validateWorkspace(imported),
       );
       const idMap = new Map(
         [...source.routes, ...source.segments].map((e) => [e.id, uid()]),

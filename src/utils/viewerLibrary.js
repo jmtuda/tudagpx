@@ -3,14 +3,14 @@ export function viewerLibrary(data) {
   return [
     ...data.routes
       .filter((item) => !item.deletedAt)
-      .map((item) => ({ ...item, kind: "route" })),
+      .map((item) => ({ ...item, tracks: item.tracks || [], kind: "route" })),
     ...data.segments
       .filter((item) => !item.deletedAt)
       .map((item) => ({
         ...item,
         kind: "segment",
         sport: item.sport || "Sin clasificar",
-        tracks: [item.points],
+        tracks: item.points ? [item.points] : [],
       })),
   ];
 }
