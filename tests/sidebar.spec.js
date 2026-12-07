@@ -59,7 +59,8 @@ for (const width of [1440, 390]) {
     await expect(
       card.getByRole("button", { name: "Enviar al editor", exact: true }),
     ).toHaveCount(0);
-    await expect(card).toContainText("subida");
+    await expect(card.locator(".metrics")).toContainText("↗");
+    await expect(card.locator(".metrics")).not.toContainText("subida");
     await expect(card).not.toContainText("bajada");
     await card.getByRole("checkbox").check();
     await expect(card.getByRole("button")).toHaveCount(0);

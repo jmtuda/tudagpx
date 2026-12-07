@@ -1,5 +1,11 @@
 # Progreso
 
+## Listado en filas compactas
+
+Retirados los cajetines: filas planas con separador fino, nombre y distancia/↗ desnivel en la misma línea, sin «subida». Se mantienen selección/color, clic de ficha, categorías y ordenación. Nombres largos con elipsis y título completo en tooltip; elevación parcial conservada en la ayuda de métricas, sin añadir otra línea. Estilo limitado al listado, sin cambios de biblioteca, editor, ficha o perfil.
+
+Verificado con lint/build cloud y 23 pruebas Chrome pertinentes. Prueba específica de 24 filas en escritorio/móvil comprueba altura máxima de 36 px, alineación de título/métricas, ausencia de bordes de cajetín y desbordamiento, selección, ficha y datos intactos. Capturas revisadas en ambas anchuras.
+
 ## Cambio de enfoque: únicamente seleccionados y siempre completos
 
 Eliminadas las líneas grises y la visualización progresiva desde previews. El catálogo inicial ya no transmite coordenadas de rutas/segmentos; solo metadata, métricas y límites. Al seleccionar o abrir ficha se carga la geometría íntegra y se muestra mapa/perfil/extremos; al deseleccionar desaparecen. smoothFactor=0 evita simplificar la línea en Leaflet. La separación del editor, selección independiente de filtros/categoría y originales exactos se conservan.

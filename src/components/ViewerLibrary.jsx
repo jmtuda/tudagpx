@@ -78,18 +78,15 @@ export function ViewerLibrary({
                   checked={selected}
                   onChange={() => onToggle(item.id)}
                 />
-                <h3><a className="card-detail-link" href={`#recorrido/${encodeURIComponent(item.id)}`} onClick={(event) => { event.preventDefault(); onOpenDetails(item); }}>{item.name}</a></h3>
+                <h3><a className="card-detail-link" title={item.name} href={`#recorrido/${encodeURIComponent(item.id)}`} onClick={(event) => { event.preventDefault(); onOpenDetails(item); }}>{item.name}</a></h3>
+                <span className="metrics" title={metrics.missing > 0 ? "Distancia y desnivel positivo. Elevación parcial." : "Distancia y desnivel positivo"}>
+                  {metrics.km.toFixed(2)} km ·{" "}
+                  <span title="Desnivel positivo acumulado">↗ {metrics.ascent} m</span>
+                </span>
                 {selected && (
                   <span className="color-mark" title="Color en el mapa" />
                 )}
               </div>
-              <span className="metrics">
-                {metrics.km.toFixed(2)} km ·{" "}
-                <span title="Desnivel positivo acumulado">
-                  ↗ {metrics.ascent} m subida
-                </span>
-                {metrics.missing > 0 && <small> · elevación parcial</small>}
-              </span>
             </article>
           );
         })}
