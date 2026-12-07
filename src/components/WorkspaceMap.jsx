@@ -87,6 +87,7 @@ function Events({ onBounds, drawing, onDraw, focus, crosshair }) {
 
 function ViewerRoute({ route, selected, color, onClick }) {
   const line = useRef(null);
+  const routePositions = useMemo(() => route.tracks.map(positions), [route.tracks]);
   useEffect(() => {
     const path = line.current?.getElement();
     path?.setAttribute("data-route-id", route.id);
@@ -102,7 +103,7 @@ function ViewerRoute({ route, selected, color, onClick }) {
     <Polyline
       ref={line}
       bubblingMouseEvents={false}
-      positions={route.tracks.map(positions)}
+      positions={routePositions}
       className={
         selected
           ? "viewer-route viewer-route-selected"
@@ -175,7 +176,7 @@ export function WorkspaceMap({
   const profileRoutes = useMemo(
     () =>
       items
-        .filter((route) => visibleRoutes.includes(route.id))
+        .filter((route) => visibleRoutes.includes(route.id) && (!route.contentStored || route.geometryLoaded))
         .map((route) => ({
           id: route.id,
           name: route.name,

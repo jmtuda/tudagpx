@@ -1,4 +1,5 @@
-import { inBounds, stats } from "./workspace";
+import { inBounds } from "./workspace";
+import { libraryMetrics } from "./libraryMetrics.js";
 
 export const emptyRouteFilters = {
   name: "",
@@ -20,7 +21,7 @@ export function filterRoutes(routes, filters, bounds) {
       !route.tracks.some((track) => inBounds(track, bounds))
     )
       return false;
-    const metrics = stats(route.tracks);
+    const metrics = libraryMetrics(route);
     return [
       ["minKm", metrics.km, true],
       ["maxKm", metrics.km, false],

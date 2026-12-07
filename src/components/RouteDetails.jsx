@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { stats } from "../utils/workspace";
+import { libraryMetrics } from "../utils/libraryMetrics.js";
 import { RouteDifficulty } from "./RouteDifficulty";
 
 const actionPaths = {
@@ -30,7 +30,7 @@ export function RouteDetails({ item, onBack, onSave, onSend, onDelete, onDownloa
   const [editing, setEditing] = useState(false);
   const [metadata, setMetadata] = useState(() => editableMetadata(item));
   const setField = (field, value) => setMetadata((previous) => ({ ...previous, [field]: value }));
-  const metrics = stats(item.tracks);
+  const metrics = libraryMetrics(item);
   return (
     <aside className="sidebar route-details" aria-label="Detalle del recorrido">
       <div className="route-details-content">

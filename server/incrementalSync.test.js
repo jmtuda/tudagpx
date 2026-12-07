@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handleWorkspace } from "../api/workspace.js";
+import { CATALOG_POLICY, DOWNLOAD_PART_SIZE } from "./catalog.js";
 
 async function invoke(req, rows = [{ version: "8" }], failure) {
   const calls = [];
@@ -13,7 +14,7 @@ async function invoke(req, rows = [{ version: "8" }], failure) {
     body;
   await handleWorkspace(
     req.body
-      ? { ...req, body: { policy: "current-only-v1", ...req.body } }
+      ? { ...req, body: { policy: CATALOG_POLICY, ...req.body } }
       : req,
     {
       status(value) {
@@ -93,9 +94,10 @@ test("metadata is owner-scoped, legacy fields preserved", async () => {
     version: 7,
     parts: 2,
     ownerId: "unit-owner",
-    policy: "current-only-v1",
+    policy: CATALOG_POLICY,
+    partSize: DOWNLOAD_PART_SIZE,
   });
-  assert.deepEqual(result.calls[0].values, [128000, "unit-owner"]);
+  assert.deepEqual(result.calls[0].values, [DOWNLOAD_PART_SIZE, "unit-owner"]);
 });
 
 test("database conflicts and validation errors map to existing statuses", async () => {
@@ -151,12 +153,12 @@ test("download parts remain pinned to revision and return only the part", async 
   );
   assert.deepEqual(result.body, { chunk: "Unicode 🏔" });
   assert.match(result.calls[0].text, /substring\(payload::text/);
-  assert.deepEqual(result.calls[0].values, [1, 128000, "unit-owner", 7]);
+  assert.deepEqual(result.calls[0].values, [0, DOWNLOAD_PART_SIZE, 1, DOWNLOAD_PART_SIZE, "unit-owner", 7]);
 });
 
 test("old clients cannot write or stage even invalid payloads before Neon", async () => {
   for (const method of ["POST", "PUT"]) {
-    for (const policy of [undefined, null, "append-only", "current-only-v2"]) {
+    for (const policy of [undefined, null, "append-only", "current-only-v1", "current-only-v2"]) {
       const result = await invoke({
         method,
         body: { policy, version: 7, patch: {} },

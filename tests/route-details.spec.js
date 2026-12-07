@@ -263,7 +263,12 @@ for (const width of [1440, 390]) {
       const backup = JSON.parse(
         await readFile(await downloaded.path(), "utf8"),
       );
-      expect(backup[collection]).toEqual(saved[collection]);
+      expect(backup[collection]).toEqual(saved[collection].map((item) => {
+        const { original, ...record } = item;
+        if (!record.originalBase64) return item;
+        if (original !== undefined) expect(Buffer.from(record.originalBase64, "base64").toString("utf8")).toBe(original);
+        return record;
+      }));
       expect(backup.draft).toEqual(saved.draft);
     });
   }

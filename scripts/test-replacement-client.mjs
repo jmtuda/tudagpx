@@ -24,4 +24,4 @@ for(const category of ["routes","segments"]) {
     assert.throws(()=>createWorkspacePatch(base,next));
   });
 }
-test("policy remains current-only-v1",()=>assert.equal(CURRENT_POLICY,"current-only-v1"));
+test("policy remains compact-library-v2",()=>assert.equal(CURRENT_POLICY,"compact-library-v2"));

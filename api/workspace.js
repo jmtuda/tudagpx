@@ -2,7 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import { prepare, owner } from "../server/private.js";
 import { PART_SIZE, checkUpload } from "../server/workspaceTransport.js";
 
-const POLICY = "current-only-v1";
+import { CATALOG_POLICY as POLICY, DOWNLOAD_PART_SIZE, assetQuery, readAsset, validDownloadPart } from "../server/catalog.js";
 
 export async function handleWorkspace(req, res, sql, user) {
   try {
@@ -32,14 +32,24 @@ export async function handleWorkspace(req, res, sql, user) {
       }
       return res.status(200).json({ ok: true });
     }
+    if (req.method === "GET") {
+      let target;
+      try { target = assetQuery(req.query); }
+      catch { return res.status(400).json({error: "Contenido no válido."}); }
+      if (target) {
+        const result = await readAsset(sql, user.id, req.query, target);
+        return res.status(result.status).json(result.body);
+      }
+    }
     if (req.method === "GET" && req.query?.metadata === "1") {
       const rows =
-        await sql`SELECT version, ceil(char_length(payload::text)::numeric / ${PART_SIZE})::int AS parts FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} ORDER BY version DESC LIMIT 1`;
+        await sql`SELECT version, ceil(char_length(payload::text)::numeric / ${DOWNLOAD_PART_SIZE})::int AS parts FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} ORDER BY version DESC LIMIT 1`;
       return res.status(200).json({
         version: Number(rows[0]?.version || 0),
         parts: rows[0]?.parts || 0,
         ownerId: user.id,
         policy: POLICY,
+        partSize: DOWNLOAD_PART_SIZE,
       });
     }
     if (req.method === "GET" && req.query?.part !== undefined) {
@@ -48,16 +58,14 @@ export async function handleWorkspace(req, res, sql, user) {
       if (
         !Number.isSafeInteger(version) ||
         version < 1 ||
-        !Number.isSafeInteger(part) ||
-        part < 0 ||
-        part >= 1024
+        !validDownloadPart(part)
       )
         return res.status(400).json({ error: "Parte no válida." });
       const rows =
-        await sql`SELECT substring(payload::text FROM ${part * PART_SIZE + 1}::int FOR ${PART_SIZE}::int) AS chunk FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} AND version = ${version}`;
+        await sql`SELECT CASE WHEN ${part}::bigint * ${DOWNLOAD_PART_SIZE} < char_length(payload::text) THEN substring(payload::text FROM ${Math.min(part * DOWNLOAD_PART_SIZE + 1, 1000000000)}::int FOR ${DOWNLOAD_PART_SIZE}::int) ELSE NULL END AS chunk FROM tudagpx_workspace_versions WHERE owner_id = ${user.id} AND version = ${version}`;
       return res
-        .status(rows.length ? 200 : 404)
-        .json(rows[0] || { error: "Versión no encontrada." });
+        .status(rows[0]?.chunk != null ? 200 : 404)
+        .json(rows[0]?.chunk != null ? rows[0] : { error: "Versión o parte no encontrada." });
     }
     if (req.method === "GET") {
       // Guard legacy reads in SQL, before Neon sends a potentially huge payload.

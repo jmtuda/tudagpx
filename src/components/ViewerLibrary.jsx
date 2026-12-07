@@ -1,4 +1,5 @@
-import { colors, stats } from "../utils/workspace";
+import { colors } from "../utils/workspace";
+import { libraryMetrics } from "../utils/libraryMetrics.js";
 import { filterRoutes } from "../utils/routeFilters";
 import { RouteFilters } from "./RouteFilters";
 import { LibrarySort } from "./LibrarySort";
@@ -56,7 +57,7 @@ export function ViewerLibrary({
       </div>
       <div className="panel-content">
         {filtered.map((item) => {
-          const metrics = stats(item.tracks);
+          const metrics = libraryMetrics(item);
           const selected = visible.includes(item.id);
           return (
             <article

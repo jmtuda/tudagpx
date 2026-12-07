@@ -155,7 +155,8 @@ test("importa varios tramos, superpone, conserva original y recarga", async ({
   ).toBeVisible();
   const d = await state(page);
   expect(d.routes.at(-1).tracks).toHaveLength(2);
-  expect(d.routes.at(-1).original).toBe(await readFile(fixture, "utf8"));
+  expect(Buffer.from(d.routes.at(-1).originalBase64, "base64")).toEqual(await readFile(fixture));
+  expect(d.routes.at(-1).original).toBeUndefined();
 });
 
 test("editor: copias, arrastre, invertir, dividir, historial, borrador automático y GPX", async ({
@@ -648,7 +649,7 @@ test("importar ruta y guardar segmento conserva selección fuera del filtro de n
   const d = await state(page);
   expect(d.routes).toHaveLength(2);
   expect(d.segments).toHaveLength(4);
-  expect(d.routes.at(-1).original).toContain("Zona lejana");
+  expect(Buffer.from(d.routes.at(-1).originalBase64, "base64").toString("utf8")).toContain("Zona lejana");
   expect(d.segments.at(-1).points).toEqual(d.routes.at(-1).tracks[0]);
 });
 

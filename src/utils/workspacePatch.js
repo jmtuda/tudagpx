@@ -1,5 +1,6 @@
 // The network protocol contains changed fields only, never unchanged originals.
-export const CURRENT_POLICY = "current-only-v1";
+import { normalizeConfirmedLibrary } from "./compactLibrary.js";
+export const CURRENT_POLICY = "compact-library-v2";
 export function sameValue(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
@@ -22,6 +23,7 @@ export function emptyCloudWorkspace() {
 }
 export function createWorkspacePatch(previous, next) {
   const base = previous || emptyCloudWorkspace();
+  next = normalizeConfirmedLibrary(next, base);
   const patch = {};
   for (const key of ["draft", "draftName"]) {
     if (!sameValue(base[key], next[key])) {
@@ -45,12 +47,14 @@ export function createWorkspacePatch(previous, next) {
       const existing = old.get(item.id);
       if (sameValue(existing, item)) continue;
       const fields = {};
+      let replacement = false;
       if (existing && ["routes", "segments"].includes(collection)) {
         const before = existing.contentRevision ?? 0;
         const after = item.contentRevision ?? 0;
         if (!Number.isSafeInteger(after) || after < before)
           throw new Error("La revisión de contenido no puede retroceder.");
         if (after > before) {
+          replacement = true;
           ((patch.replace ||= {})[collection] ||= []).push({ id: item.id, revision: before });
         } else if (["original", "originalBase64", "tracks", "points", "waypoints"].some((key) =>
           !sameValue(key === "waypoints" ? existing[key] ?? [] : existing[key], key === "waypoints" ? item[key] ?? [] : item[key]))) {
@@ -59,7 +63,8 @@ export function createWorkspacePatch(previous, next) {
       }
       if (
         existing &&
-        Object.keys(existing).some((key) => !Object.hasOwn(item, key))
+        Object.keys(existing).some((key) => !Object.hasOwn(item, key) &&
+          !(replacement && ["contentStored", "summary", "bounds"].includes(key)))
       ) {
         throw new Error(
           "No se permite quitar campos de un original o una versión guardada.",

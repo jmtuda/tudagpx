@@ -44,10 +44,11 @@ export function replaceLibraryRoute(data, { activeId, target, parsed, updatedAt 
     throw new Error("No se pueden guardar varios tramos en un solo segmento.");
   const contentRevision = target.revision + 1;
   const geometry = target.collection === "routes" ? { tracks: parsed.tracks } : { points: parsed.tracks[0] };
+  const { contentStored: _stored, summary: _summary, bounds: _bounds, ...metadata } = context.item;
   return {
     ...data,
     [target.collection]: data[target.collection].map((item) => item.id === target.id ? {
-      ...item,
+      ...metadata,
       ...geometry,
       original: parsed.original,
       originalBase64: parsed.originalBase64,

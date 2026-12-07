@@ -4,6 +4,12 @@ Biblioteca geográfica y editor de rutas con React, Vite y Leaflet. Web privada 
 
 En la web, el trabajo se protege primero en este navegador y se sincronizan solo los cambios tras una pausa breve (3 segundos; máximo 15 segundos mientras sigues editando, más el tiempo de red). Espera a «Guardado en Neon» antes de continuar en otro dispositivo. La copia local evita descargar otra vez la biblioteca si la versión no ha cambiado. Solo se conserva el estado actual: biblioteca visible y trabajo abierto, sin papelera ni historial automático oculto. Los conflictos no se resuelven sobrescribiendo tu trabajo. Si aparece un error, descarga una copia antes de resolverlo o borrar datos del navegador.
 
+## Biblioteca grande sin descargar todos los GPX
+
+La web carga primero un catálogo ligero: nombres, metadatos, métricas completas y previsualizaciones del mapa. Al seleccionar o abrir un recorrido obtiene su geometría completa; enviar al editor nunca utiliza la previsualización reducida. Descargar GPX recupera los bytes originales de ese archivo. Las referencias inactivas del mapa son aproximadas; el trazado seleccionado y su perfil usan todos los puntos. Filtrar y ordenar no descarga los originales.
+
+Cada original se conserva una sola vez en base64, sin duplicarlo como texto XML; la geometría completa queda separada para abrirla sin descargar el archivo. No se simplifican los originales ni las copias del editor. La caché temporal retiene como máximo ocho geometrías, no toda la biblioteca. Las copias JSON completas se preparan bajo petición, por recorrido, con originales y trabajo abierto, sin crear historial oculto. La carga se ha comprobado con 400 rutas sintéticas; seleccionar muchos recorridos simultáneamente sigue requiriendo cargar y dibujar sus puntos.
+
 ## Abrir la aplicación
 
 En este Mac, abre http://127.0.0.1:5173 en tu navegador habitual.
@@ -80,7 +86,7 @@ No hay papelera ni historial persistente para deshacer una eliminación de bibli
 - Comparación por superposición de recorridos y perfiles de distancia real, con cifras y colores por ruta. El perfil no incluye zoom ni cálculo de pendientes.
 - El cálculo por caminos requiere internet y está permitido por defecto, revocable en la sesión: envía coordenadas de las anclas locales a BRouter, no el GPX completo. La primera petición registra un perfil de cálculo sin datos personales en el mismo BRouter; se reutiliza temporalmente. El modo libre no utiliza ese servicio. Las elevaciones calculadas proceden de BRouter si están disponibles; en modo libre, mover un punto elimina su elevación anterior.
 - BRouter sigue la red de OpenStreetMap, no las líneas dibujadas en las ortofotos PNOA. Puede no conocer un camino o sus restricciones actuales. Revisa siempre el resultado; no garantiza transitabilidad ni permiso de acceso. Si falla, se conserva el trazado anterior, sin sustituirlo automáticamente por rectas.
-- Importación de hasta 25 MB por archivo; grandes bibliotecas y trazados masivos aún sin optimizar.
+- Importación de hasta 25 MB por archivo. Catálogo web comprobado con 400 rutas; el rendimiento de superponer muchos trazados completos depende de sus puntos y del dispositivo.
 - Supabase anterior aislado: no se activa ni en local ni en la web privada publicada.
 
 ## Desarrollo y verificación

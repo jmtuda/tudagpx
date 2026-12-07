@@ -32,6 +32,9 @@ export async function loadCloudWorkspace() {
     }
   );
 }
+export async function loadLibraryContent(item, options) {
+  return remote.loadItem(item, options);
+}
 export async function saveCloudWorkspace(data) {
   await scheduler.schedule(data);
 }

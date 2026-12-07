@@ -290,6 +290,17 @@ export function validateWorkspace(data) {
   const checkMetadata = (item) => {
     validateWaypoints(item.waypoints);
     validateRouteMetadata(item);
+    if (item.contentStored !== undefined && typeof item.contentStored !== "boolean")
+      throw new Error("Indicador de contenido remoto inválido.");
+    if (item.contentStored) {
+      if (!item.summary || ["km", "ascent", "descent", "missing"].some((key) =>
+        !Number.isFinite(item.summary[key]) || item.summary[key] < 0))
+        throw new Error("Resumen del catálogo inválido.");
+      const b = item.bounds;
+      if (!b || ["north", "south", "east", "west"].some((key) => !Number.isFinite(b[key])) ||
+        b.north < b.south || b.east < b.west || b.north > 90 || b.south < -90 || b.east > 180 || b.west < -180)
+        throw new Error("Límites del catálogo inválidos.");
+    }
   };
   const check = (item, tracks, allowEmpty = false) => {
     checkMetadata(item);

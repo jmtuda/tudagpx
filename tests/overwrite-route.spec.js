@@ -128,7 +128,7 @@ test("copias antiguas no pueden sobrescribir una revisión nueva; guardar como n
 
 test("archivo externo no sobrescribe la biblioteca hasta guardarlo como nueva ruta", async ({ page }) => {
   const initial = await seed(page);
-  const xml = initial.routes[0].original;
+  const xml = Buffer.from(initial.routes[0].originalBase64, "base64").toString("utf8");
   await page.getByRole("tab", { name: "Editar", exact: true }).click();
   await page.evaluate((text) => {
     const transfer = new DataTransfer();

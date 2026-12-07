@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { compactLibraryWorkspace } from "../src/utils/compactLibrary.js";
 import { test } from "node:test";
 import {
   createRemoteStore,
@@ -29,7 +30,7 @@ function fixture() {
 }
 // Protocol unit-test harness only; real SQL integration is tested separately.
 function harness() {
-  const db = { version: 1, ownerId: "owner-a", data: fixture(), fail: false };
+  const db = { version: 1, ownerId: "owner-a", data: compactLibraryWorkspace(fixture(), { confirmed: true }), fail: false };
   const requests = [];
   const stored = new Map();
   const uploads = new Map();
@@ -44,7 +45,7 @@ function harness() {
       return Response.json({
         version: db.version,
         ownerId: db.ownerId,
-        policy: "current-only-v1",
+        policy: "compact-library-v2",
         parts: splitWorkspace(JSON.stringify(db.data)).length,
       });
     if (query.has("part"))
@@ -55,7 +56,7 @@ function harness() {
       });
     if (db.fail) throw new Error("offline");
     const body = JSON.parse(options.body);
-    assert.equal(body.policy, "current-only-v1");
+    assert.equal(body.policy, "compact-library-v2");
     if (options.method === "POST") {
       const parts = uploads.get(body.upload) || [];
       parts[body.part] = body.chunk;
@@ -97,7 +98,7 @@ test("warm reload requests metadata only; initial load never writes", async () =
   const remote = h.remote();
   const data = await remote.load();
   await remote.save(data);
-  assert.equal(h.stored.get(h.db.ownerId).policy, "current-only-v1");
+  assert.equal(h.stored.get(h.db.ownerId).policy, "compact-library-v2");
   assert.equal(h.requests.filter((r) => r.method !== "GET").length, 0);
   h.requests.length = 0;
   assert.deepEqual(await h.remote().load(), data);
@@ -136,7 +137,7 @@ test("an obsolete cache policy cannot restore an old library", async () => {
   const loaded = await h.remote().load();
   assert.equal(loaded.routes[0].name, "Original");
   assert.ok(h.requests.some((request) => request.url.includes("&part=")));
-  assert.equal(h.stored.get(h.db.ownerId).policy, "current-only-v1");
+  assert.equal(h.stored.get(h.db.ownerId).policy, "compact-library-v2");
 });
 
 test("a replaced head during multipart reading retries the new revision", async () => {
@@ -254,7 +255,7 @@ test("large patches retain bounded Unicode-safe parts and protocol 2", async () 
 
 test("diff emits explicit permanent removals and preserves unrelated identity", () => {
   const initial = fixture();
-  initial.segments = [{ id: "s", name: "Segmento", points: [] }];
+  initial.segments = [{ id: "s", name: "Segmento", points: copy(fixture().routes[0].tracks[0]) }];
   const changed = copy(initial);
   changed.routes = [];
   changed.segments = [];
@@ -266,7 +267,7 @@ test("diff emits explicit permanent removals and preserves unrelated identity", 
 
 test("permanent removal syncs without originals and keeps open working copies", async () => {
   const h = harness();
-  h.db.data.segments = [{ id: "s", name: "Segmento", points: [] }];
+  h.db.data.segments = [{ id: "s", name: "Segmento", points: copy(fixture().routes[0].tracks[0]) }];
   h.db.data.draft = [
     { id: "d", name: "Copia", points: copy(h.db.data.routes[0].tracks[0]) },
   ];
@@ -278,7 +279,7 @@ test("permanent removal syncs without originals and keeps open working copies", 
   await remote.save(data);
   assert.deepEqual(JSON.parse(h.requests.at(-1).body), {
     version: 1,
-    policy: "current-only-v1",
+    policy: "compact-library-v2",
     patch: { remove: { routes: ["r"], segments: ["s"] } },
   });
   assert.deepEqual(h.db.data, data);

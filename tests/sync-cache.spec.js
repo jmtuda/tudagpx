@@ -33,7 +33,7 @@ test("caché conserva pendientes por pestaña sin archivos históricos ocultos",
   await page.evaluate(async () => {
     const cache = (await import("/src/utils/cloudCache.js")).createCloudCache();
     await cache.save("sync-test-owner", {
-      policy: "current-only-v1",
+      policy: (await import("/src/utils/workspacePatch.js")).CURRENT_POLICY,
       version: 1,
       data: {
         ...(await import("/src/utils/workspacePatch.js")).emptyCloudWorkspace(),
@@ -53,7 +53,7 @@ test("caché conserva pendientes por pestaña sin archivos históricos ocultos",
   await page.evaluate(async () => {
     const cache = (await import("/src/utils/cloudCache.js")).createCloudCache();
     await cache.save("sync-test-owner", {
-      policy: "current-only-v1",
+      policy: (await import("/src/utils/workspacePatch.js")).CURRENT_POLICY,
       version: 2,
       data: {
         ...(await import("/src/utils/workspacePatch.js")).emptyCloudWorkspace(),
@@ -95,7 +95,7 @@ test("caché conserva pendientes por pestaña sin archivos históricos ocultos",
   await reopened.evaluate(async (entry) => {
     const cache = (await import("/src/utils/cloudCache.js")).createCloudCache();
     await cache.save("sync-test-owner", {
-      policy: "current-only-v1",
+      policy: (await import("/src/utils/workspacePatch.js")).CURRENT_POLICY,
       version: 3,
       data: entry.pending,
       pending: null,

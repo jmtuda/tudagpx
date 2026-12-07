@@ -138,7 +138,7 @@ test("nueva importación se añade al final sin usar fecha GPX ni reordenar Inde
   const saved = await state(page);
   expect(saved.routes.slice(0, -1)).toEqual(before.routes);
   expect(saved.routes.at(-1).description).toBe("Descripción GPX importada");
-  expect(saved.routes.at(-1).original).toBe(gpx);
+  expect(saved.routes.at(-1).original).toBeUndefined();
   expect(saved.routes.at(-1).originalBase64).toBe(Buffer.from(gpx).toString("base64"));
   await sort(page, "routes", "added-desc");
   await expect(listed(page)).toHaveText(["Importación antigua", ...names.slice().reverse()]);

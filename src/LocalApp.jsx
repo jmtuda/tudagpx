@@ -21,7 +21,10 @@ import {
   loadCloudWorkspace,
   saveCloudWorkspace,
   stageCloudWorkspace,
+  loadLibraryContent,
 } from "./utils/cloudStore";
+import { compactLibraryWorkspace } from "./utils/compactLibrary.js";
+import { buildLibraryBackup } from "./utils/libraryBackup.js";
 import { readGPXFile, originalContent } from "./utils/gpxFiles";
 import { splitTrace } from "./utils/editorGeometry";
 import { routedEdit } from "./utils/routing";
@@ -51,6 +54,7 @@ import "./routeDetails.css";
 const clone = (value) => structuredClone(value);
 const toggle = (items, id) =>
   items.includes(id) ? items.filter((x) => x !== id) : [...items, id];
+const contentKey = (item) => `${item.kind || (item.points ? "segment" : "route")}:${item.id}:${item.contentRevision ?? 0}`;
 function readDetailId() {
   try {
     return location.hash.startsWith("#recorrido/")
@@ -99,12 +103,54 @@ export default function LocalApp({ onLogout }) {
   const latestData = useRef(data);
   latestData.current = data;
   const [replacing, setReplacing] = useState(false);
-  const detailSource = data && [...data.routes, ...data.segments].find((item) => item.id === detailId);
+  const [loadedGeometry, setLoadedGeometry] = useState({});
+  const geometryJobs = useRef(new Map());
+  const backupBusy = useRef(false);
+  const libraryItems = useMemo(() => data ? viewerLibrary(data) : [], [data]);
+  const displayItems = useMemo(() => libraryItems.map((item) => {
+    const loaded = loadedGeometry[contentKey(item)];
+    if (!loaded) return item;
+    return { ...loaded, ...item, tracks: loaded.tracks, ...(item.kind === "segment" ? { points: loaded.points } : {}), geometryLoaded: true };
+  }), [libraryItems, loadedGeometry]);
+  const detailSource = displayItems.find((item) => item.id === detailId);
   const detailAnnotations = useMemo(() => libraryAnnotations(detailSource), [detailSource]);
   const [tab, setTab] = useState("routes");
   const [visibleRoutes, setVisibleRoutes] = useState([]);
   const [bounds, setBounds] = useState(null),
     [focus, setFocus] = useState(null);
+  const wantedGeometry = useRef(new Set());
+  wantedGeometry.current = new Set(workspace === "view" ? (detailId ? [detailId] : visibleRoutes) : []);
+  useEffect(() => {
+    const wanted = wantedGeometry.current;
+    const entries = libraryItems.filter((item) => item.contentStored && wanted.has(item.id));
+    const keys = new Set(entries.map(contentKey));
+    setLoadedGeometry((current) => Object.keys(current).some((key) => !keys.has(key))
+      ? Object.fromEntries(Object.entries(current).filter(([key]) => keys.has(key))) : current);
+    let active = true;
+    let index = 0;
+    async function worker() {
+      while (active && index < entries.length) {
+        const item = entries[index++];
+        const key = contentKey(item);
+        try {
+          let job = geometryJobs.current.get(key);
+          if (!job) {
+            job = loadLibraryContent(item);
+            geometryJobs.current.set(key, job);
+            job.finally(() => { if (geometryJobs.current.get(key) === job) geometryJobs.current.delete(key); }).catch(() => {});
+          }
+          const loaded = await job;
+          const current = latestData.current && viewerLibrary(latestData.current).find((entry) => entry.id === item.id);
+          if (active && wantedGeometry.current.has(item.id) && current && contentKey(current) === key)
+            setLoadedGeometry((previous) => previous[key] ? previous : { ...previous, [key]: loaded });
+        } catch (error) {
+          if (active) setNotice(`No se ha podido cargar el recorrido: ${error.message}`);
+        }
+      }
+    }
+    for (let workerIndex = 0; workerIndex < Math.min(2, entries.length); workerIndex++) void worker();
+    return () => { active = false; };
+  }, [libraryItems, visibleRoutes, detailId, workspace]);
   useEffect(() => {
     const navigate = () => {
       const id = readDetailId();
@@ -115,7 +161,7 @@ export default function LocalApp({ onLogout }) {
       setDetailId(id);
       setWorkspace("view");
       const item = data && viewerLibrary(data).find((entry) => entry.id === id);
-      if (item) focusPoints(item.tracks.flat());
+      if (item) focusLibraryItems([item]);
       else if (!id && overviewBounds.current) setFocus({ bounds: overviewBounds.current, token: uid() });
     };
     window.addEventListener("popstate", navigate);
@@ -159,7 +205,7 @@ export default function LocalApp({ onLogout }) {
               : initialWorkspace();
           setData(loaded);
           const item = viewerLibrary(loaded).find((entry) => entry.id === readDetailId());
-          if (item) focusPoints(item.tracks.flat());
+          if (item) focusLibraryItems([item]);
           else if (readDetailId()) {
             setDetailId(null);
             history.replaceState(null, "", location.pathname + location.search);
@@ -167,11 +213,11 @@ export default function LocalApp({ onLogout }) {
           setSaved("Guardado local");
         }
       })
-      .catch(() => {
+      .catch((error) => {
         if (alive)
           setFatal(
             cloudEnabled
-              ? "No se ha podido abrir tu biblioteca privada en Neon. No se ha sobrescrito ningún dato. Comprueba la conexión y vuelve a cargar."
+              ? `No se ha podido abrir tu biblioteca privada. No se ha sobrescrito ningún dato. ${error.message || "Comprueba la conexión y vuelve a cargar."}`
               : "No se ha podido abrir el almacenamiento local. No se ha sobrescrito ningún dato. Comprueba que este navegador permite IndexedDB y vuelve a cargar.",
           );
       });
@@ -194,10 +240,13 @@ export default function LocalApp({ onLogout }) {
     queue.current
       .then(() => (cloudEnabled ? saveCloudWorkspace(data) : undefined))
       .then(() => {
-        if (revision.current === rev)
+        if (revision.current === rev) {
+          if (cloudEnabled && (data.routes.some((item) => !item.contentStored || item.originalBase64 || item.original) || data.segments.some((item) => !item.contentStored)))
+            setData(compactLibraryWorkspace(data, { confirmed: true }));
           setSaved(
             cloudEnabled ? "Guardado en Neon" : "Guardado en este navegador",
           );
+        }
       })
       .catch((error) => {
         setSaved(
@@ -262,7 +311,8 @@ export default function LocalApp({ onLogout }) {
   }
   function edit(next) {
     setMergeSelection([]);
-    setPast((p) => [...p, clone(data.draft)].slice(-80));
+    const previousDraft = clone(latestData.current.draft);
+    setPast((p) => [...p, previousDraft].slice(-80));
     setFuture([]);
     update((d) => ({
       ...d,
@@ -295,11 +345,16 @@ export default function LocalApp({ onLogout }) {
   function focusPoints(points) {
     setFocus({ points, token: uid() });
   }
+  function focusLibraryItems(items) {
+    focusPoints(items.flatMap((item) => item.bounds
+      ? [{ lat: item.bounds.south, lon: item.bounds.west }, { lat: item.bounds.north, lon: item.bounds.east }]
+      : item.tracks.flat()));
+  }
   function openDetails(item) {
     if (!detailId) overviewBounds.current = bounds;
     setDetailId(item.id);
     history.pushState({ tudagpxDetail: true }, "", `#recorrido/${encodeURIComponent(item.id)}`);
-    focusPoints(item.tracks.flat());
+    focusLibraryItems([item]);
   }
   function closeDetails(restoreView = true) {
     setDetailId(null);
@@ -326,13 +381,30 @@ export default function LocalApp({ onLogout }) {
       ? { ...entry, ...fields } : entry) }));
     setNotice("Datos guardados. El GPX original no se ha modificado.");
   }
-  function downloadLibraryItem(item) {
-    if (item.kind === "route") {
-      download(originalContent(item), item.filename);
-      return;
+  async function downloadLibraryItem(item) {
+    try {
+      const loaded = await loadLibraryContent(item, item.kind === "route" ? { original: true } : {});
+      if (item.kind === "route") {
+        download(originalContent(loaded), item.filename || `${item.name}.gpx`);
+        return;
+      }
+      const elements = [{ ...loaded, points: loaded.points }];
+      requestOutput("export", elements, item.name, () => download(exportGPX(elements, item.name), `${item.name}.gpx`));
+    } catch (error) {
+      setNotice(`No se ha podido descargar el GPX: ${error.message}`);
     }
-    const elements = [{ ...item, points: item.points }];
-    requestOutput("export", elements, item.name, () => download(exportGPX(elements, item.name), `${item.name}.gpx`));
+  }
+  async function downloadBackup() {
+    if (backupBusy.current) return;
+    backupBusy.current = true;
+    setNotice("Preparando copia completa…");
+    try {
+      const backup = await buildLibraryBackup(data, loadLibraryContent, (done, total) => setNotice(`Preparando copia completa: ${done}/${total}`));
+      download(backup, "TudaGPX-copia.json", "application/json");
+      setNotice("Copia completa preparada con originales y trabajo abierto.");
+    } catch (error) {
+      setNotice(`No se ha descargado la copia: ${error.message}`);
+    } finally { backupBusy.current = false; }
   }
   async function importFiles(event) {
     const files = [...event.target.files];
@@ -513,13 +585,20 @@ export default function LocalApp({ onLogout }) {
       editorRouteName: route.name,
     }));
   }
-  function editRoute(route) {
-    const copies = editorCopies(route);
-    edit([...data.draft, ...copies]);
-    selectElement(copies[0].id);
-    setTool("edit");
-    focusPoints(copies.flatMap((e) => e.points));
-    setNotice("Editas una copia. El GPX original permanece intacto.");
+  async function editRoute(route) {
+    try {
+      const loaded = await loadLibraryContent(route);
+      const current = viewerLibrary(latestData.current).find((entry) => entry.id === route.id);
+      if (!current || contentKey(current) !== contentKey(route)) throw new Error("El recorrido ha cambiado. Abre su ficha actual.");
+      const copies = editorCopies({ ...loaded, ...current, tracks: loaded.tracks });
+      edit((draft) => [...draft, ...copies]);
+      selectElement(copies[0].id);
+      setTool("edit");
+      focusPoints(copies.flatMap((e) => e.points));
+      setNotice("Editas una copia completa. El GPX original permanece intacto.");
+    } catch (error) {
+      setNotice(`No se ha enviado al editor: ${error.message}`);
+    }
   }
   function requestWaypoint(point, waypoint) {
     if (routingBusy || !data.draft.some((element) => element.id === active)) return;
@@ -898,13 +977,12 @@ export default function LocalApp({ onLogout }) {
   if (!data) return <main className="startup">Abriendo TudaGPX…</main>;
   const activeElement = data.draft.find((e) => e.id === active);
   const replacement = replacementContext(data, active);
-  const libraryItems = viewerLibrary(data);
   const detailBase = libraryItems.find((item) => item.id === detailId);
-  const detailItem = detailBase && { ...detailBase, ...detailAnnotations };
+  const detailItem = detailSource && { ...detailSource, ...detailAnnotations };
   const detailMapItem = detailItem && { ...detailItem, viewerColor: colors[libraryItems.indexOf(detailBase) % colors.length] };
   const mapData = workspace === "view" && detailItem
     ? { ...data, routes: detailItem.kind === "route" ? [detailMapItem] : [], segments: detailItem.kind === "segment" ? [detailMapItem] : [] }
-    : data;
+    : { ...data, routes: displayItems.filter((item) => item.kind === "route"), segments: displayItems.filter((item) => item.kind === "segment") };
   const cropRange =
     crop?.id === active
       ? crop
@@ -976,7 +1054,7 @@ export default function LocalApp({ onLogout }) {
           <span>{saved}</span>
         </div>
         <BackupMenu
-          onBackup={() => download(JSON.stringify(data, null, 2), "TudaGPX-copia.json", "application/json")}
+          onBackup={downloadBackup}
           onRestore={() => backupInput.current.click()}
         />
         {onLogout && (
@@ -1050,10 +1128,9 @@ export default function LocalApp({ onLogout }) {
             }
             importing={importing}
             onCenterSelection={() =>
-              focusPoints(
+              focusLibraryItems(
                 (detailItem ? [detailItem] : libraryItems)
-                  .filter((item) => detailItem || visibleRoutes.includes(item.id))
-                  .flatMap((item) => item.tracks.flat()),
+                  .filter((item) => detailItem || visibleRoutes.includes(item.id)),
               )
             }
             onBounds={setBounds}
