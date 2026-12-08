@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { distance } from "../utils/workspace";
 import { editorRouteColors, editorRouteKey } from "../utils/editorRoutes";
+import { elevationGain, ELEVATION_GAIN_HELP } from "../utils/elevationGain.js";
 
-// Distance and ascent never cross track boundaries or missing elevation samples.
+// Separate tracks are never joined; missing elevations break ascent/profile runs.
 function buildElevationProfile(elements) {
   let meters = 0,
     known = 0,
-    ascent = 0,
     min = Infinity,
     max = -Infinity;
   const samples = [],
@@ -23,8 +23,6 @@ function buildElevationProfile(elements) {
         known++;
         min = Math.min(min, point.ele);
         max = Math.max(max, point.ele);
-        if (Number.isFinite(previous?.ele))
-          ascent += Math.max(0, point.ele - previous.ele);
         run.push(sample);
       } else if (run.length) {
         runs.push(run);
@@ -33,6 +31,7 @@ function buildElevationProfile(elements) {
     }
     if (run.length) runs.push(run);
   }
+  const { ascent } = elevationGain(elements.map((element) => element.points));
   return { samples, runs, meters, known, min, max, ascent };
 }
 const km = (meters) =>
@@ -221,7 +220,7 @@ export function ElevationProfile({
               title={profile.name}
             >
               <strong>{profile.name}</strong>{" "}
-              <span>
+              <span title={ELEVATION_GAIN_HELP}>
                 {km(profile.meters)} km · ↑ {Math.round(profile.ascent)} m
               </span>
             </span>

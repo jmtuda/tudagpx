@@ -1,5 +1,6 @@
 import { collectWaypoints, validateWaypoints } from "./waypoints.js";
 import { validateRouteMetadata, validateOverwriteTarget } from "./routeMetadata.js";
+import { elevationGain } from "./elevationGain.js";
 
 // Modelo local independiente del proveedor de almacenamiento y de Leaflet.
 export const uid = () => crypto.randomUUID();
@@ -27,19 +28,14 @@ export function distance(a, b) {
 }
 export function stats(tracks) {
   let meters = 0,
-    ascent = 0,
-    descent = 0,
     missing = 0;
   for (const points of tracks)
     points.forEach((p, i) => {
       if (!Number.isFinite(p.ele)) missing++;
       if (!i) return;
       meters += distance(points[i - 1], p);
-      if (Number.isFinite(p.ele) && Number.isFinite(points[i - 1].ele)) {
-        ascent += Math.max(0, p.ele - points[i - 1].ele);
-        descent += Math.max(0, points[i - 1].ele - p.ele);
-      }
     });
+  const { ascent, descent } = elevationGain(tracks);
   return {
     km: meters / 1000,
     ascent: Math.round(ascent),

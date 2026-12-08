@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { cloudSQL } from "../server/catalogCloud.js";
-import { migrationSource, selectedOnlySource, splitStatements, definitions, replacementSource, verifyDefinitions, normalizeWorkspaceSQL, reconstructSQL, transformSQL, aggregateSQL } from "../server/catalogMigration.js";
+import { migrationSource, selectedOnlySource, elevationSource, splitStatements, definitions, replacementSource, verifyDefinitions, normalizeWorkspaceSQL, reconstructSQL, transformSQL, aggregateSQL } from "../server/catalogMigration.js";
 import { transactionFixtureSQL } from "../server/catalogFixture.js";
 
 const fingerprintSQL=`SELECT md5(coalesce(string_agg(owner_id||':'||version||':'||md5(payload::text),'|' ORDER BY owner_id),'')) AS heads,
@@ -28,6 +28,12 @@ async function main() {
   sql.query("DO $$ BEGIN IF NOT (SELECT ok FROM compact_definition_guard) THEN RAISE EXCEPTION 'Unexpected save definition; aborted'; END IF; IF EXISTS(SELECT 1 FROM tudagpx_workspace_versions GROUP BY owner_id HAVING count(*)<>1) THEN RAISE EXCEPTION 'Unexpected historical heads'; END IF; END $$"),
   ...splitStatements(migrationSource).map(s=>sql.query(s)),
   ...splitStatements(selectedOnlySource).map(s=>sql.query(s)),
+  ...splitStatements(elevationSource).map(s=>sql.query(s)),
+  sql.query(`DO $$ BEGIN
+   IF tudagpx_elevation_gain('[[{"ele":0},{"ele":1},{"ele":2}]]'::jsonb) <> '{"ascent":0,"descent":0}'::jsonb
+    OR tudagpx_elevation_gain('[[{"ele":0},{"ele":3},{"ele":2}]]'::jsonb) <> '{"ascent":3,"descent":0}'::jsonb
+   THEN RAISE EXCEPTION 'Elevation derivation guard failed'; END IF;
+  END $$`),
   sql.query(normalizeWorkspaceSQL),sql.query(reconstructSQL),
   // The new implementation is exercised against a tiny synthetic owner BEFORE touching real heads.
   sql.query(transactionFixtureSQL(fixture)),

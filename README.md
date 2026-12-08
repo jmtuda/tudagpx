@@ -10,6 +10,12 @@ La web carga primero un catálogo ligero: nombres, metadatos y métricas, sin co
 
 Cada original se conserva una sola vez en base64, sin duplicarlo como texto XML; la geometría completa queda separada para abrirla sin descargar el archivo. No se simplifican los originales ni las copias del editor. La caché temporal retiene como máximo ocho geometrías, no toda la biblioteca. Las copias JSON completas se preparan bajo petición, por recorrido, con originales y trabajo abierto, sin crear historial oculto. La carga se ha comprobado con 400 rutas sintéticas; seleccionar muchos recorridos simultáneamente sigue requiriendo cargar y dibujar sus puntos.
 
+## Desnivel acumulado
+
+La subida y la bajada se calculan con un filtro de altitud de 3 m: no se suma cada pequeña oscilación del GPS. Las subidas suaves se acumulan aunque cada paso mida menos de 3 m; cuando se confirma una subida se cuenta completa, sin restarle el umbral. Se reinicia el cálculo en cada tramo y cuando falta elevación, sin inventar alturas ni conectar huecos. El mismo cálculo se usa en listado, filtros, ficha, perfil y copias del editor. Los puntos, las alturas, la distancia y los bytes del GPX no se modifican; tampoco se simplifica el trazado o el gráfico.
+
+Es una estimación filtrada, no una réplica del algoritmo de Garmin ni una corrección sobre un modelo de terreno. Garmin Connect puede usar el altímetro del dispositivo o su propio modelo de elevación: [fuente oficial](https://support.garmin.com/en-US/?faq=R4I5hFFcUk8gJPC4zi0Xv6). Para comprobar la aproximación hace falta comparar el mismo recorrido y la cifra que muestra Garmin.
+
 ## Abrir la aplicación
 
 En este Mac, abre http://127.0.0.1:5173 en tu navegador habitual.

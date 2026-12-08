@@ -5,6 +5,7 @@ import { createRemoteStore } from "../src/utils/workspaceTransfer.js";
 import { CURRENT_POLICY, emptyCloudWorkspace, createWorkspacePatch } from "../src/utils/workspacePatch.js";
 import { stats } from "../src/utils/workspace.js";
 import { originalText } from "../src/utils/gpxEncoding.js";
+import { ELEVATION_METHOD } from "../src/utils/elevationGain.js";
 const route = (id = "r") => ({ id, name: id, contentRevision: 0, description: "", waypoints: [], originalBase64: btoa("x".repeat(20000)), tracks: [Array.from({ length: 201 }, (_, i) => ({ lat: 40 + i / 10000, lon: -4, ele: i % 7 }))] });
 function harness(count = 1, parts = 1) {
   const originals = Array.from({ length: count }, (_, i) => route(`r${i}`));
@@ -51,11 +52,44 @@ test("400 catalog entries start without geometry or assets; retain exact summari
   assert.ok(h.requests.every((r) => !r.url.includes("item=")));
   for (const [i, item] of data.routes.entries()) {
     assert.equal(item.tracks, undefined);
-    assert.deepEqual(item.summary, stats(h.originals[i].tracks));
+    assert.deepEqual(item.summary, { ...stats(h.originals[i].tracks), elevationMethod: ELEVATION_METHOD });
     assert.equal(item.bounds.north, h.originals[i].tracks[0].at(-1).lat);
     assert.equal(item.originalBase64, undefined);
   }
   assert.equal(compactLibraryItem(h.originals[0]), h.originals[0]);
+});
+test("derived-metric version change refreshes an old summary without requesting geometry", async () => {
+  const h = harness();
+  const current = await h.remote.load();
+  const cache = structuredClone(h.stored);
+  cache.version = 0;
+  cache.data.routes[0].summary.ascent = 9999;
+  delete cache.data.routes[0].summary.elevationMethod;
+  h.stored = cache;
+  h.requests.length = 0;
+  const refreshed = await createRemoteStore(h.fetcher, { cache: h.cache }).load();
+  assert.deepEqual(refreshed, current);
+  assert.equal(refreshed.routes[0].summary.elevationMethod, ELEVATION_METHOD);
+  assert.ok(h.requests.some((request) => request.url.includes("part=")));
+  assert.ok(h.requests.every((request) => !request.url.includes("item=")));
+  assert.equal(h.stored.pending, null);
+});
+test("derived-metric version conflicts preserve pending names, geometry and exact bytes", async () => {
+  const h = harness();
+  const current = await h.remote.load();
+  const cache = structuredClone(h.stored);
+  cache.version = 0;
+  cache.pending = { ...current, routes: [{ ...h.originals[0], name: "Trabajo pendiente de guardar" }] };
+  const pending = structuredClone(cache.pending);
+  h.stored = cache;
+  h.requests.length = 0;
+  const remote = createRemoteStore(h.fetcher, { cache: h.cache });
+  const recovered = await remote.load();
+  assert.deepEqual(recovered, pending);
+  await assert.rejects(remote.save(recovered), /conflicto|otra pestaña|cambios/i);
+  assert.deepEqual(h.stored.pending, pending);
+  assert.equal(h.stored.pending.routes[0].originalBase64, pending.routes[0].originalBase64);
+  assert.ok(h.requests.every((request) => !request.body));
 });
 test("1482 download parts are independent of upload limit, cold and cached", async () => {
   const h = harness(1, 1482); const data = await h.remote.load();

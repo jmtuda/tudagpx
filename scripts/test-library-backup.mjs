@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildLibraryBackup } from "../src/utils/libraryBackup.js";
 import { libraryMetrics } from "../src/utils/libraryMetrics.js";
+import { ELEVATION_METHOD } from "../src/utils/elevationGain.js";
 
 const points = [{ lat: 40, lon: -4, ele: 100 }, { lat: 40.1, lon: -4.1, ele: 110 }];
 test("summaries use complete geometry metrics rather than preview length", () => {
-  const summary = { km: 42, ascent: 1100, descent: 900, missing: 0 };
+  const summary = { km: 42, ascent: 1100, descent: 900, missing: 0, elevationMethod: ELEVATION_METHOD };
   assert.equal(libraryMetrics({ tracks: [points], summary }), summary);
   assert.equal(libraryMetrics({ tracks: [points] }).ascent, 10);
 });

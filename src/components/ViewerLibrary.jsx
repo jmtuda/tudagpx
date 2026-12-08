@@ -1,5 +1,5 @@
 import { colors } from "../utils/workspace";
-import { libraryMetrics } from "../utils/libraryMetrics.js";
+import { libraryMetrics, libraryMetricsHelp } from "../utils/libraryMetrics.js";
 import { filterRoutes } from "../utils/routeFilters";
 import { RouteFilters } from "./RouteFilters";
 import { LibrarySort } from "./LibrarySort";
@@ -79,9 +79,9 @@ export function ViewerLibrary({
                   onChange={() => onToggle(item.id)}
                 />
                 <h3><a className="card-detail-link" title={item.name} href={`#recorrido/${encodeURIComponent(item.id)}`} onClick={(event) => { event.preventDefault(); onOpenDetails(item); }}>{item.name}</a></h3>
-                <span className="metrics" title={metrics.missing > 0 ? "Distancia y desnivel positivo. Elevación parcial." : "Distancia y desnivel positivo"}>
+                <span className="metrics" title={libraryMetricsHelp(metrics)}>
                   {metrics.km.toFixed(2)} km ·{" "}
-                  <span title="Desnivel positivo acumulado">↗ {metrics.ascent} m</span>
+                  <span title={libraryMetricsHelp(metrics)}>↗ {metrics.ascent} m</span>
                 </span>
                 {selected && (
                   <span className="color-mark" title="Color en el mapa" />

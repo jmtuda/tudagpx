@@ -1,5 +1,13 @@
 # Progreso
 
+## Desnivel: filtro de ruido sin tocar GPX
+
+Sustituida la suma de cada incremento positivo por histéresis vertical de 3 m, común a estadísticas, listado/ficha/filtros, perfil/editor y catálogo SQL. Acumula completas las subidas suaves confirmadas, separa tramos/huecos de altitud y conserva el trazado, las alturas, la distancia y los archivos originales. Ayuda en las métricas explica el filtrado; no se aplica un porcentaje para forzar cifras. No hay una comparación calibrada con Garmin: falta que el propietario identifique un recorrido y su ascenso en Garmin.
+
+SQL009 aplicada con guards y readback exacto: biblioteca presente en ese momento de 100 rutas/14 segmentos, 114 assets intactos, head único 664→665 para renovar la caché confirmada. Cambian exclusivamente ascent/descent/elevationMethod; km/missing, IDs/orden, metadatos y trabajo abierto permanecen iguales. Quince definiciones vigentes; no repetir la migración ni reinstalar003–008. Cachés con pendientes no se rebasan ni pierden bytes por el cambio de versión. Las comprobaciones de integridad agregan hashes por registro para no construir un único texto del tamaño de toda la biblioteca.
+
+Verificado: lint/build cloud, 80 Node y 21 Chrome pertinentes (importación/descarga exacta, ruido llano, pendiente gradual, copia/guardado/recarga, perfiles, huecos, filtros, catálogo de 400 rutas sin geometrías iniciales y filas compactas). Neon: 708 vectores SQL/JS con paridad sin redondear y redondeada, creación/sobrescritura, metadata con assets intactos, recálculo solo derivado, idempotencia, guards de rollback y limpieza cero filas sintéticas. La prueba compacta real adicional verifica 89 operaciones y quince definiciones.
+
 ## Listado en filas compactas
 
 Retirados los cajetines: filas planas con separador fino, nombre y distancia/↗ desnivel en la misma línea, sin «subida». Se mantienen selección/color, clic de ficha, categorías y ordenación. Nombres largos con elipsis y título completo en tooltip; elevación parcial conservada en la ayuda de métricas, sin añadir otra línea. Estilo limitado al listado, sin cambios de biblioteca, editor, ficha o perfil.

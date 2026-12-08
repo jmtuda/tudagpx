@@ -6,6 +6,7 @@ import { cloudSQL } from "../server/catalogCloud.js";
 import { verifyDefinitions } from "../server/catalogMigration.js";
 import { data, route, points, tracks, original } from "../server/catalogFixture.js";
 import { stats } from "../src/utils/workspace.js";
+import { ELEVATION_METHOD } from "../src/utils/elevationGain.js";
 import { handleWorkspace } from "../api/workspace.js";
 import { CATALOG_POLICY, DOWNLOAD_PART_SIZE } from "../server/catalog.js";
 import { createRemoteStore } from "../src/utils/workspaceTransfer.js";
@@ -36,6 +37,7 @@ async function main() {
   assert.equal(doc.routes[0].tracks,undefined);assert.equal(doc.segments[0].points,undefined);
   assert.deepEqual(doc.routes[0].bounds,{north:90,south:-90,east:180,west:-180});
   const expectedStats=stats(tracks);assert.ok(Math.abs(doc.routes[0].summary.km-expectedStats.km)<1e-8);for(const field of ["ascent","descent","missing"])assert.equal(doc.routes[0].summary[field],expectedStats[field]);
+  for(const item of [...doc.routes,...doc.segments])assert.equal(item.summary.elevationMethod,ELEVATION_METHOD);
   assert.ok(!("original" in doc.routes[0])&&!("originalBase64" in doc.routes[0]));
   assert.deepEqual((await asset("routes","r","geometry")).value,{tracks});
   assert.deepEqual((await asset("routes","r","original")).value,{originalBase64:route.originalBase64});
@@ -47,6 +49,8 @@ async function main() {
   assert.equal(await fingerprints(),assetHash,"rejected writes rolled back exactly");
   const replacement={contentRevision:3,tracks:[[{lat:1,lon:2,ele:null},{lat:2,lon:3,ele:20}]],original:"<gpx>New ñ 🏔</gpx>",waypoints:[]};
   await save({replace:{routes:[{id:"r",revision:0}]},routes:[{id:"r",fields:replacement}]});
+  const overwritten=(await head()).routes.find(item=>item.id==="r");
+  assert.deepEqual(overwritten.summary,{...stats(replacement.tracks),elevationMethod:ELEVATION_METHOD});
   assert.equal((await asset("routes","r")).revision,3);assert.equal((await asset("routes","r","original")).value.originalBase64,Buffer.from(replacement.original).toString("base64"));
   await api("GET",{},{collection:"routes",item:"r",content:"geometry",revision:"0",part:"0"},409);
   await save({replace:{routes:[{id:"r",revision:0}]},routes:[{id:"r",fields:{contentRevision:4}}]},409);

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { ELEVATION_METHOD } from "../src/utils/elevationGain.js";
 
 // Synthetic browser transport fixture, not a claim about production sign-in.
 async function catalogFixture(page, count = 400) {
@@ -7,7 +8,7 @@ async function catalogFixture(page, count = 400) {
 
   const original = '<?xml version="1.0" encoding="UTF-8"?>\r\n<gpx version="1.1"><trk><name>Exacto ñ 🚲</name><trkseg>' + points.map((p) => `<trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele></trkpt>`).join("") + '</trkseg></trk></gpx>';
   const originalBase64 = Buffer.from(original).toString("base64");
-  const summary = { km: 42.42, ascent: 1100, descent: 900, missing: 0 };
+  const summary = { km: 42.42, ascent: 1100, descent: 900, missing: 0, elevationMethod: ELEVATION_METHOD };
   const data = { schema: 1, routes: Array.from({ length: count }, (_, i) => ({ id: `lazy-${i}`, name: `Ruta ${String(i).padStart(3, "0")}`, filename: `${i}.gpx`, contentRevision: 0, contentStored: true, summary, bounds: { north: 40.77, south: 40.75, west: -3.99, east: -3.96 }, completed: false, description: "Notas", author: "Autora", technicalDifficulty: null, physicalDifficulty: null, waypoints: [] })), segments: [], draft: [{ id: "pending", name: "Trabajo previo", points: points.slice(0, 3) }], draftName: "Trabajo", projects: [] };
   let version = 10;
   const requests = [], writes = [];

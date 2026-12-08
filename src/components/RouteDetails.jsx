@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { libraryMetrics } from "../utils/libraryMetrics.js";
+import { libraryMetrics, libraryMetricsHelp } from "../utils/libraryMetrics.js";
 import { RouteDifficulty } from "./RouteDifficulty";
 
 const actionPaths = {
@@ -37,7 +37,7 @@ export function RouteDetails({ item, onBack, onSave, onSend, onDelete, onDownloa
         <button className="detail-back" onClick={onBack}>← Volver a la biblioteca</button>
         <p className="detail-kind">{item.kind === "segment" ? "Segmento" : "Ruta"}</p>
         <h2 tabIndex={-1}>{item.name}</h2>
-        <p className="detail-metrics">{metrics.km.toFixed(2)} km · ↗ {metrics.ascent} m subida</p>
+        <p className="detail-metrics" title={libraryMetricsHelp(metrics)}>{metrics.km.toFixed(2)} km · ↗ {metrics.ascent} m subida</p>
         <div className="detail-status-actions">
           <span className={`completion-badge ${item.completed ? "is-completed" : ""}`}>
             {item.completed ? "✓ Realizada" : "Pendiente"}

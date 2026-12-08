@@ -19,7 +19,7 @@ test("asset target requires explicit projection, identity and pinned revision",(
 });
 test("migration splitter preserves SQL bodies and quoted semicolons",()=>{
  assert.deepEqual(splitStatements("SELECT ';'; -- comment ;\n DO $$ BEGIN PERFORM ';'; END $$;"),["SELECT ';';"," -- comment ;\n DO $$ BEGIN PERFORM ';'; END $$;"]);
- assert.equal(effectiveDefinitions().size,14);assert.ok(splitStatements(migrationSource).length>5);
+ assert.equal(effectiveDefinitions().size,15);assert.ok(splitStatements(migrationSource).length>5);
  assert.throws(()=>splitStatements("SELECT 'unclosed"));
 });
 test("legacy writes are fenced before any database query",async()=>{
